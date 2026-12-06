@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>01 扁平科普</title>
+<style>html,body{margin:0;padding:0;background:#04091a;overflow:hidden}#stage{position:relative;width:1920px;height:1080px}canvas{position:absolute;inset:0;width:1920px;height:1080px}</style></head>
+<body><div id="stage"><canvas id="c" width="1920" height="1080"></canvas></div>
+<script src="semantic.js"></script>
+<script>
+const __q=new URLSearchParams(location.search);
+const __THEMES={'coral-noir':{bg:'#0e0e0d',ink:'#f5f0e8',accent:'#d97757',second:'#ffcf5c'},'claude-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#d97757',second:'#c9a45a'},'aqua-morandi':{bg:'#eef4f2',ink:'#24343a',accent:'#7fb3a8',second:'#e6c2c6'},'amber-noir':{bg:'#12100c',ink:'#f5ead2',accent:'#c9a45a',second:'#8f6b3d'},'blueprint-stone':{bg:'#e8edf2',ink:'#1c2a44',accent:'#2456d6',second:'#c2452d'},'graphite-signal':{bg:'#16181a',ink:'#eef1f2',accent:'#ff4a1f',second:'#3d68ff'},'celadon-paper':{bg:'#eef0e6',ink:'#22302e',accent:'#06525c',second:'#8fb9bc'},'crimson-theater':{bg:'#140a0c',ink:'#f2e8e4',accent:'#b11226',second:'#e2e2e2'},'whiteboard-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#c0392b',second:'#2f6fd0'},'whiteboard-dark':{bg:'#20211f',ink:'#f5f0e8',accent:'#ffcf5c',second:'#7fb3a8'}};
+const T=__THEMES[__q.get('theme')]||__THEMES['coral-noir'];
+const __FONTS={default:'"PingFang SC","Hiragino Sans GB",sans-serif',song:'"Songti SC","STSong",serif',kai:'"Kaiti SC","STKaiti",serif',yuan:'"Yuanti SC","STYuanti",sans-serif',heiti:'"Heiti SC","STHeiti",sans-serif',libian:'"Libian SC","STLiti",serif',lantinghei:'"Lantinghei SC",sans-serif',baoli:'"Baoli SC",sans-serif',wawati:'"Wawati SC",sans-serif',xingkai:'"Xingkai SC","STXingkai",serif',weibe:'"Weibe SC",sans-serif'};
+const FONT=__FONTS[__q.get('font')]||__FONTS.default;
+
+const CONTENT=__q.get('content')==='1';
+const CTITLE=(__q.get('title')||'').slice(0,16);
+const CKEY=(__q.get('keyword')||CTITLE).slice(0,12);
+const CLINE=(__q.get('line')||CTITLE).slice(0,16);
+const CTEXT=(__q.get('text')||'').slice(0,120);
+let CLABELS=[];try{CLABELS=JSON.parse(__q.get('labels')||'[]');}catch(e){}
+CLABELS=Array.isArray(CLABELS)?CLABELS.map(x=>String(x).slice(0,12)).filter(Boolean):[];
+function clabel(i,fallback){return CLABELS.length?CLABELS[i%CLABELS.length]:fallback;}
+function drawSemanticScene(t){return CONTENT&&window.SemanticScene&&SemanticScene.draw(ctx,t,{style:'01-flat-science.html',T,FONT,visual:CVISUAL,title:CTITLE,keyword:CKEY,line:CLINE,text:CTEXT,labels:CLABELS,duration:CDURATION});}
+let CVISUAL=null;try{CVISUAL=JSON.parse(__q.get('visual')||'null');}catch(e){}
+function fallbackVisual(){
+  const body=CTEXT+' '+CLINE+' '+CKEY;
+  if(/RAG|检索增强|知识库|向量检索|embedding/i.test(body)) return {kind:'rag',title:CLINE,keyword:CKEY,nodes:[
+    {icon:'chat',label:'用户问题',sub:'先提问'},{icon:'database',label:'知识库',sub:'你的资料'},
+    {icon:'search',label:'检索片段',sub:'找相关内容'},{icon:'chip',label:'大模型',sub:'结合上下文'},
+    {icon:'answer',label:'生成回答',sub:'带着依据'}]};
+  if(/四季|季节|地球公转|太阳直射/.test(body)) return null;
+  const labels=[...new Set(CLABELS)].slice(0,4);
+  return {kind:'generic',title:CLINE,keyword:CKEY,nodes:(labels.length?labels:['问题','方法','结果']).map((label,i)=>({icon:['chat','search','chip','answer'][i]||'generic',label,sub:''}))};
+}
+const VISUAL=CONTENT?((CVISUAL&&Array.isArray(CVISUAL.nodes)&&CVISUAL.nodes.length)?CVISUAL:fallbackVisual()):null;
+const CDURATION=Math.max(.1,parseFloat(__q.get('duration')||'3')||3);
+
+function __lum(h){const n=parseInt(h.slice(1),16);return 0.2126*((n>>16)&255)/255+0.7152*((n>>8)&255)/255+0.0722*(n&255)/255;}
+const IS_LIGHT=__lum(T.bg)>0.55;
+function shade(hex,amt){const n=parseInt(hex.slice(1),16);const c=function(v){return Math.max(0,Math.min(255,v));};return 'rgb('+c(((n>>16)&255)+amt)+','+c(((n>>8)&255)+amt)+','+c((n&255)+amt)+')';}
+function __rgba(hex,a){const n=parseInt(hex.slice(1),16);return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';}
+const CAPINK=__lum(T.accent)>0.62?'#171512':'#fff';
+const PANEL=IS_LIGHT?shade(T.bg,-14):shade(T.bg,22);
+const PANEL2=IS_LIGHT?shade(T.bg,-30):shade(T.bg,40);
+document.documentElement.style.background=T.bg;document.body.style.background=T.bg;
+/* 01 Flat science — Canvas 2D, layered sun / orbit / earth, marimba sound.
+   frame = f(t) only. Seeded random. No CSS animation, rAF, Date.now, Math.random. */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd=mulberry32(20251023);
+const stars=Array.from({length:140},()=>({x:rnd()*1920,y:rnd()*1080,r:0.4+rnd()*1.6,a:0.15+rnd()*0.7,ph:rnd()*6.283}));
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+window.DURATION=3;
+const W=1920,H=1080;
+function capsule(t){if(CONTENT)return;ctx.save();ctx.fillStyle=T.accent;ctx.beginPath();ctx.roundRect(56,52,330,54,27);ctx.fill();ctx.fillStyle=CAPINK;ctx.font='700 28px "+FONT+",sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('01 扁平科普 · 科学',76,80);ctx.restore();}
+function countdown(t){if(CONTENT)return;ctx.save();ctx.fillStyle=T.ink;ctx.font='700 30px monospace';ctx.textAlign='right';ctx.fillText((3-t).toFixed(1)+'s',1864,1020);ctx.fillStyle=__rgba(T.ink,0.45);ctx.font='500 24px sans-serif';ctx.fillText('AUTO VIDEO',1864,980);ctx.restore();}
+
+function rr(x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill();}}
+function drawIcon(icon,x,y,color){
+  ctx.save();ctx.translate(x,y);ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=9;ctx.lineCap='round';ctx.lineJoin='round';
+  if(icon==='chat'){
+    rr(-58,-42,116,82,20,color);ctx.beginPath();ctx.moveTo(-28,38);ctx.lineTo(-42,72);ctx.lineTo(8,40);ctx.closePath();ctx.fill();
+    ctx.fillStyle=T.bg;[-32,0,32].forEach(dx=>{ctx.beginPath();ctx.arc(dx,-2,8,0,6.283);ctx.fill();});
+  }else if(icon==='database'){
+    ctx.beginPath();ctx.ellipse(0,-42,58,20,0,0,6.283);ctx.fill();
+    ctx.fillRect(-58,-42,116,84);ctx.beginPath();ctx.ellipse(0,42,58,20,0,0,6.283);ctx.fill();
+    ctx.strokeStyle=T.bg;ctx.lineWidth=6;[-14,16].forEach(dy=>{ctx.beginPath();ctx.ellipse(0,dy,58,20,0,0,Math.PI);ctx.stroke();});
+  }else if(icon==='search'){
+    ctx.beginPath();ctx.arc(-14,-14,48,0,6.283);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(22,22);ctx.lineTo(66,66);ctx.stroke();
+    ctx.beginPath();ctx.arc(-14,-14,10,0,6.283);ctx.fill();
+  }else if(icon==='chip'){
+    rr(-48,-48,96,96,18,null);ctx.stroke();rr(-24,-24,48,48,10,color);
+    [-30,0,30].forEach(d=>{ctx.beginPath();ctx.moveTo(d,-48);ctx.lineTo(d,-72);ctx.moveTo(d,48);ctx.lineTo(d,72);ctx.moveTo(-48,d);ctx.lineTo(-72,d);ctx.moveTo(48,d);ctx.lineTo(72,d);ctx.stroke();});
+  }else if(icon==='answer'){
+    rr(-46,-64,92,128,14,null);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-24,2);ctx.lineTo(-6,22);ctx.lineTo(30,-28);ctx.stroke();
+    ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(-24,-38);ctx.lineTo(24,-38);ctx.stroke();
+  }else{
+    ctx.beginPath();ctx.arc(0,0,52,0,6.283);ctx.stroke();ctx.beginPath();ctx.arc(0,0,12,0,6.283);ctx.fill();
+  }
+  ctx.restore();
+}
+function drawSemantic(t){
+  const g=ctx.createRadialGradient(960,500,0,960,500,980);g.addColorStop(0,shade(T.bg,IS_LIGHT?16:28));g.addColorStop(1,T.bg);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=__rgba(T.ink,0.10);
+  for(let x=120;x<=1800;x+=90)for(let y=120;y<=780;y+=90){ctx.beginPath();ctx.arc(x,y,2.5,0,6.283);ctx.fill();}
+  ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle=T.ink;
+  ctx.font='900 64px "+FONT+","Hiragino Sans GB",sans-serif';
+  ctx.fillText(VISUAL.title||CLINE||CTITLE||'本段内容',120,170);
+  ctx.fillStyle=T.accent;ctx.fillRect(120,196,150,12);
+  if(VISUAL.keyword||CKEY){
+    ctx.font='700 30px "+FONT+",sans-serif';ctx.fillStyle=__rgba(T.ink,0.72);
+    ctx.fillText(VISUAL.keyword||CKEY,300,208);
+  }
+  const nodes=VISUAL.nodes.slice(0,5), n=nodes.length;
+  const gap=n>4?28:42, totalW=1680, cardW=(totalW-gap*(n-1))/n, cardH=310, y=330;
+  const colors=[T.accent,T.second,'#2f9e8f','#5b7fff','#9b6bff'];
+  nodes.forEach((node,i)=>{
+    const x=120+i*(cardW+gap);
+    const revealAt=(node.at==null?i*0.32:Number(node.at)*3/CDURATION);
+    const p=Math.max(0,Math.min(1,(t-revealAt)/0.38));
+    const e=1-Math.pow(1-p,3);
+    ctx.save();ctx.globalAlpha=e;ctx.translate(0,(1-e)*42);
+    rr(x,y,cardW,cardH,30,PANEL);
+    ctx.strokeStyle=__rgba(T.ink,0.16);ctx.lineWidth=2;ctx.stroke();
+    rr(x,y,cardW,16,8,colors[i%colors.length]);
+    drawIcon(node.icon||'generic',x+cardW/2,y+112,colors[i%colors.length]);
+    ctx.textAlign='center';ctx.fillStyle=T.ink;ctx.font='900 '+(cardW<300?38:44)+'px "+FONT+",sans-serif';
+    ctx.fillText(node.label||'',x+cardW/2,y+238);
+    if(node.sub){ctx.fillStyle=__rgba(T.ink,0.62);ctx.font='500 28px "+FONT+",sans-serif';ctx.fillText(node.sub,x+cardW/2,y+282);}
+    ctx.restore();
+    if(i<n-1){
+      const ax=x+cardW+4, ay=y+150, ap=Math.max(0,Math.min(1,(t-revealAt-0.22)/0.3));
+      ctx.save();ctx.globalAlpha=ap;ctx.strokeStyle=T.accent;ctx.fillStyle=T.accent;ctx.lineWidth=7;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(ax+gap-10,ay);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(ax+gap-8,ay);ctx.lineTo(ax+gap-24,ay-11);ctx.lineTo(ax+gap-24,ay+11);ctx.closePath();ctx.fill();ctx.restore();
+    }
+  });
+  const flowP=Math.max(0,Math.min(1,t/2.7));
+  const fx=160+flowP*1600;
+  ctx.fillStyle=T.accent;ctx.beginPath();ctx.arc(fx,712,10,0,6.283);ctx.fill();
+  ctx.strokeStyle=__rgba(T.accent,0.35);ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(160,712);ctx.lineTo(1760,712);ctx.stroke();
+}
+function draw(t){
+  if(drawSemanticScene(t))return;
+  if(CONTENT&&VISUAL){drawSemantic(t);return;}
+  const g=ctx.createRadialGradient(960,540,0,960,540,900);g.addColorStop(0,shade(T.bg,IS_LIGHT?14:26));g.addColorStop(1,T.bg);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  for(const s of stars){ctx.globalAlpha=s.a*(0.7+0.3*Math.sin(t*2+s.ph));ctx.fillStyle=IS_LIGHT?'#8a8578':'#fff';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.283);ctx.fill();}
+  ctx.globalAlpha=1;
+  // sun, layered circles + 12 rotating rays
+  const sx=620,sy=520;
+  const glow=ctx.createRadialGradient(sx,sy,0,sx,sy,260);glow.addColorStop(0,'rgba(255,210,74,0.55)');glow.addColorStop(1,'rgba(255,210,74,0)');ctx.fillStyle=glow;ctx.fillRect(sx-260,sy-260,520,520);
+  ctx.save();ctx.translate(sx,sy);
+  for(let i=0;i<12;i++){ctx.save();ctx.rotate(i*Math.PI/6+t*0.25);ctx.fillStyle='#ff9a2e';ctx.beginPath();ctx.moveTo(0,-150);ctx.lineTo(16,-205);ctx.lineTo(-16,-205);ctx.closePath();ctx.fill();ctx.restore();}
+  ctx.fillStyle='#ff6a3d';ctx.beginPath();ctx.arc(0,0,132,0,6.283);ctx.fill();
+  ctx.fillStyle='#ff9a2e';ctx.beginPath();ctx.arc(0,0,108,0,6.283);ctx.fill();
+  ctx.fillStyle='#ffd24a';ctx.beginPath();ctx.arc(0,0,82,0,6.283);ctx.fill();ctx.restore();
+  // orbit, dashed ellipse, earth travels left -> right over beats 1-4
+  ctx.save();ctx.translate(1180,560);ctx.rotate(-0.21);ctx.strokeStyle=__rgba(T.ink,0.28);ctx.setLineDash([10,12]);ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,430,170,0,0,6.283);ctx.stroke();ctx.restore();
+  const th=-0.6+t*0.55, ex=1180+430*Math.cos(th), ey=560+170*Math.sin(th)*0.94-40;
+  const beam=ctx.createLinearGradient(sx,sy,ex,ey);beam.addColorStop(0,'rgba(255,210,74,0.28)');beam.addColorStop(1,'rgba(255,210,74,0)');ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex-30,ey-40);ctx.lineTo(ex-30,ey+40);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#2f6fd0';ctx.beginPath();ctx.arc(ex,ey,62,0,6.283);ctx.fill();
+  ctx.fillStyle='#3fae63';ctx.beginPath();ctx.ellipse(ex-14,ey-8,28,16,0.4,0,6.283);ctx.fill();ctx.beginPath();ctx.ellipse(ex+18,ey+18,20,12,-0.3,0,6.283);ctx.fill();
+  ctx.fillStyle='#eaf4ff';ctx.beginPath();ctx.ellipse(ex,ey-52,24,10,0,0,6.283);ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,0.28)';ctx.beginPath();ctx.arc(ex+18,ey+10,58,0,6.283);ctx.fill();
+  // title + highlight bar + labels appearing per beat
+  ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  ctx.fillStyle=T.ink;ctx.font='900 64px "+FONT+","Hiragino Sans GB",sans-serif';ctx.fillText(CONTENT?(CLINE||CTITLE||'本段内容'):'为什么会有四季？',120,190);
+  ctx.fillStyle=T.accent;ctx.fillRect(120,212,150,12);
+  const labels=CONTENT?[clabel(0,'问题'),clabel(1,'方法'),clabel(2,'结果')]:['夏至 · 北半球夏天','秋分','冬至 · 北半球冬天'];
+  labels.forEach((s,i)=>{const p=Math.max(0,Math.min(1,(t-(0.5+i*0.6))/0.25));if(p<=0)return;ctx.save();ctx.globalAlpha=p;const sc=1.06-0.06*p;ctx.translate(120,300+i*78);ctx.scale(sc,sc);ctx.fillStyle=__rgba(T.ink,0.12);ctx.beginPath();ctx.roundRect(0,0,330,52,26);ctx.fill();ctx.fillStyle=T.ink;ctx.font='500 28px "+FONT+",sans-serif';ctx.textBaseline='middle';ctx.fillText(s,20,27);ctx.restore();});
+  capsule(t);countdown(t);
+}
+window.renderFrame=draw;
+if(document.fonts&&document.fonts.ready){document.fonts.ready.then(()=>{window.__ready=true;draw(0);});}else{window.__ready=true;}
+draw(0);
+</script></body></html>

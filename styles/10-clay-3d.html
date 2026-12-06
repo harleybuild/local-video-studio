@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>10 Three.js 3D</title>
+<style>html,body{margin:0;padding:0;background:#f6d9c8;overflow:hidden}#stage{position:relative;width:1920px;height:1080px}canvas{position:absolute;inset:0;width:1920px;height:1080px}#gl{pointer-events:none}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
+</head>
+<body><div id="stage"><canvas id="c" width="1920" height="1080"></canvas><canvas id="gl" width="1920" height="1080"></canvas></div>
+<script src="semantic.js"></script>
+<script>
+const __q=new URLSearchParams(location.search);
+const __THEMES={'coral-noir':{bg:'#0e0e0d',ink:'#f5f0e8',accent:'#d97757',second:'#ffcf5c'},'claude-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#d97757',second:'#c9a45a'},'aqua-morandi':{bg:'#eef4f2',ink:'#24343a',accent:'#7fb3a8',second:'#e6c2c6'},'amber-noir':{bg:'#12100c',ink:'#f5ead2',accent:'#c9a45a',second:'#8f6b3d'},'blueprint-stone':{bg:'#e8edf2',ink:'#1c2a44',accent:'#2456d6',second:'#c2452d'},'graphite-signal':{bg:'#16181a',ink:'#eef1f2',accent:'#ff4a1f',second:'#3d68ff'},'celadon-paper':{bg:'#eef0e6',ink:'#22302e',accent:'#06525c',second:'#8fb9bc'},'crimson-theater':{bg:'#140a0c',ink:'#f2e8e4',accent:'#b11226',second:'#e2e2e2'},'whiteboard-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#c0392b',second:'#2f6fd0'},'whiteboard-dark':{bg:'#20211f',ink:'#f5f0e8',accent:'#ffcf5c',second:'#7fb3a8'}};
+const T=__THEMES[__q.get('theme')]||__THEMES['coral-noir'];
+const __FONTS={default:'"PingFang SC","Hiragino Sans GB",sans-serif',song:'"Songti SC","STSong",serif',kai:'"Kaiti SC","STKaiti",serif',yuan:'"Yuanti SC","STYuanti",sans-serif',heiti:'"Heiti SC","STHeiti",sans-serif',libian:'"Libian SC","STLiti",serif',lantinghei:'"Lantinghei SC",sans-serif',baoli:'"Baoli SC",sans-serif',wawati:'"Wawati SC",sans-serif',xingkai:'"Xingkai SC","STXingkai",serif',weibe:'"Weibe SC",sans-serif'};
+const FONT=__FONTS[__q.get('font')]||__FONTS.default;
+
+const CONTENT=__q.get('content')==='1';
+const CTITLE=(__q.get('title')||'').slice(0,16);
+const CKEY=(__q.get('keyword')||CTITLE).slice(0,12);
+const CLINE=(__q.get('line')||CTITLE).slice(0,16);
+const CTEXT=(__q.get('text')||'').slice(0,120);
+let CLABELS=[];try{CLABELS=JSON.parse(__q.get('labels')||'[]');}catch(e){}
+CLABELS=Array.isArray(CLABELS)?CLABELS.map(x=>String(x).slice(0,12)).filter(Boolean):[];
+function clabel(i,fallback){return CLABELS.length?CLABELS[i%CLABELS.length]:fallback;}
+let CVISUAL=null;try{CVISUAL=JSON.parse(__q.get('visual')||'null');}catch(e){}
+const CDURATION=Math.max(.1,parseFloat(__q.get('duration')||'3')||3);
+function drawSemanticScene(t){return CONTENT&&window.SemanticScene&&SemanticScene.draw(ctx,t,{style:'10-clay-3d.html',T,FONT,visual:CVISUAL,title:CTITLE,keyword:CKEY,line:CLINE,text:CTEXT,labels:CLABELS,duration:CDURATION});}
+
+function __lum(h){const n=parseInt(h.slice(1),16);return 0.2126*((n>>16)&255)/255+0.7152*((n>>8)&255)/255+0.0722*(n&255)/255;}
+const IS_LIGHT=__lum(T.bg)>0.55;
+function shade(hex,amt){const n=parseInt(hex.slice(1),16);const c=function(v){return Math.max(0,Math.min(255,v));};return 'rgb('+c(((n>>16)&255)+amt)+','+c(((n>>8)&255)+amt)+','+c((n&255)+amt)+')';}
+function __rgba(hex,a){const n=parseInt(hex.slice(1),16);return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';}
+const CAPINK=__lum(T.accent)>0.62?'#171512':'#fff';
+const PANEL=IS_LIGHT?shade(T.bg,-14):shade(T.bg,22);
+const PANEL2=IS_LIGHT?shade(T.bg,-30):shade(T.bg,40);
+document.documentElement.style.background=T.bg;document.body.style.background=T.bg;
+/* 10 Clay 3D — REAL Three.js: TorusKnotGeometry + MeshPhysicalMaterial
+   (clay / transmission glass / metal) + RoomEnvironment/PMREM +
+   PCFSoftShadowMap + ACES tone mapping. The 2D canvas paints bg / floor /
+   pedestal / coins / title only; the WebGL canvas on top paints the knot,
+   glass ball, gold ball and macaron boxes. Same look and timing as the
+   Canvas 2D version it replaces. frame = f(t) only.
+   __ready is set by the module script, not here. */
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+if(CONTENT)document.getElementById('gl').style.display='none';
+window.DURATION=3;const W=1920,H=1080;
+function capsule(t){if(CONTENT)return;ctx.save();ctx.fillStyle=T.accent;ctx.beginPath();ctx.roundRect(56,52,330,54,27);ctx.fill();ctx.fillStyle=CAPINK;ctx.font='700 28px "+FONT+",sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('10 Three.js 3D · 粘土',76,80);ctx.restore();}
+function draw2D(t){
+  if(drawSemanticScene(t))return;
+  const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,shade(T.bg,IS_LIGHT?18:14));bg.addColorStop(1,T.bg);ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  // floor band
+  ctx.fillStyle=shade(T.bg,IS_LIGHT?-6:8);ctx.fillRect(0,860,W,220);
+  // white pedestal
+  ctx.fillStyle=IS_LIGHT?'#fff':PANEL2;ctx.beginPath();ctx.roundRect(620,700,680,180,24);ctx.fill();
+  ctx.fillStyle=IS_LIGHT?'#f7f2ec':PANEL;ctx.beginPath();ctx.roundRect(620,700,680,40,20);ctx.fill();
+  // coins stack
+  ctx.fillStyle='#ffcf5c';for(let i=0;i<4;i++){ctx.beginPath();ctx.ellipse(1520,820-i*16,70,18,0,0,6.283);ctx.fill();}
+  ctx.textAlign='left';ctx.fillStyle=T.ink;ctx.font='900 64px "+FONT+",sans-serif';ctx.fillText(CONTENT?(CLINE||CTITLE||'本段内容'):'3D 质感',120,220);
+  ctx.fillStyle=__rgba(T.ink,0.65);ctx.font='500 32px "+FONT+",sans-serif';ctx.fillText(CONTENT?(CKEY||'核心概念'):'奶油粘土 · 软阴影 · 环境反射',120,275);
+  capsule(t);
+  if(!CONTENT){ctx.save();ctx.fillStyle=T.ink;ctx.font='700 30px monospace';ctx.textAlign='right';ctx.fillText((3-t).toFixed(1)+'s',1864,1020);ctx.restore();}
+}
+window.__draw2D=draw2D;
+draw2D(0);
+setTimeout(()=>{ if(!window.__threeReady && !window.__ready) window.__bootError='three.js module failed to load'; }, 10000);
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+try{
+  const glCanvas=document.getElementById('gl');
+  const renderer=new THREE.WebGLRenderer({canvas:glCanvas, alpha:true, antialias:true, preserveDrawingBuffer:true});
+  renderer.setSize(1920,1080,false);
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.0;
+  const scene=new THREE.Scene();
+  const pmrem=new THREE.PMREMGenerator(renderer);
+  scene.environment=pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const camera=new THREE.PerspectiveCamera(35, 1920/1080, 0.1, 100);
+  camera.position.set(0, 1.8, 6.8);
+  camera.lookAt(0, 0.83, 0);
+  // key light (shadow) + soft fill
+  const key=new THREE.DirectionalLight(0xffffff, 2.0);
+  key.position.set(3, 6, 3); key.castShadow=true;
+  key.shadow.mapSize.set(1024,1024);
+  key.shadow.camera.left=-3.5; key.shadow.camera.right=3.5;
+  key.shadow.camera.top=3.5; key.shadow.camera.bottom=-3.5;
+  key.shadow.camera.far=20; key.shadow.bias=-0.0005;
+  scene.add(key);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7f70, 0.55));
+  // ground: transparent shadow catcher at the floor-band top (screen y≈860)
+  const ground=new THREE.Mesh(
+    new THREE.CircleGeometry(3.5, 48),
+    new THREE.ShadowMaterial({opacity:0.25}));
+  ground.rotation.x=-Math.PI/2; ground.position.y=-0.4; ground.receiveShadow=true;
+  scene.add(ground);
+  // the clay knot
+  const knot=new THREE.Mesh(
+    new THREE.TorusKnotGeometry(0.85, 0.28, 220, 36),
+    new THREE.MeshPhysicalMaterial({color:0xe2725b, roughness:0.55, metalness:0,
+      clearcoat:0.5, clearcoatRoughness:0.5, envMapIntensity:0.9}));
+  knot.castShadow=true; knot.position.set(0, 1.0, 0);
+  // the raw knot reads taller than wide; squash Y to match the 2D layout
+  knot.scale.set(0.9, 0.62, 0.9);
+  scene.add(knot);
+  // glass ball (real transmission), left
+  const glass=new THREE.Mesh(
+    new THREE.SphereGeometry(0.21, 48, 32),
+    new THREE.MeshPhysicalMaterial({color:0xffffff, transmission:1.0, thickness:1.2,
+      roughness:0.05, ior:1.5, envMapIntensity:1.2}));
+  glass.castShadow=true; glass.position.set(-1.5, 0.12, 0.9);
+  scene.add(glass);
+  // gold ball, right
+  const gold=new THREE.Mesh(
+    new THREE.SphereGeometry(0.2, 48, 32),
+    new THREE.MeshStandardMaterial({color:0xffcf5c, metalness:1.0, roughness:0.25, envMapIntensity:1.2}));
+  gold.castShadow=true; gold.position.set(1.08, 0.12, 0.5);
+  scene.add(gold);
+  // three macaron boxes across the knot, bouncing
+  const macColors=[0xffd6e0, 0xcdeac0, 0xc7d8ff];
+  const macX=[-1.36, 0, 1.36];
+  const macs=macX.map((x,i)=>{
+    const m=new THREE.Mesh(
+      new RoundedBoxGeometry(0.42, 0.42, 0.42, 4, 0.08),
+      new THREE.MeshPhysicalMaterial({color:macColors[i], roughness:0.6, metalness:0,
+        clearcoat:0.4, clearcoatRoughness:0.6, envMapIntensity:0.8}));
+    m.castShadow=true; m.position.set(x, 0.52, 0.9); scene.add(m); return m;
+  });
+  window.renderFrame=function(t){
+    window.__draw2D(t);
+    const rise=t>1?Math.min(1,(t-1)/0.5):0;
+    knot.position.y=1.0 + Math.sin(t*2)*0.056 - rise*0.12;
+    knot.rotation.y=t*0.35; knot.rotation.x=0.15;
+    glass.position.y=0.12 + Math.sin(t*2+1.2)*0.05;
+    gold.position.y=0.12 + Math.sin(t*2+2.1)*0.05;
+    macs.forEach((m,i)=>{
+      const bt=Math.max(0,Math.sin((t-1.6)*3+i*0.7));
+      m.position.y=0.52 + bt*0.36;
+      const sq=1+0.12*Math.sin(t*6+i);
+      m.scale.set(1/sq, sq, 1/sq);
+      m.rotation.y=t*0.3 + i*0.5;
+    });
+    renderer.render(scene, camera);
+  };
+  window.__threeReady=true;
+  window.__ready=true;
+  window.renderFrame(0);
+}catch(e){
+  window.__bootError='three.js init failed: '+(e&&e.message||e);
+}
+</script></body></html>

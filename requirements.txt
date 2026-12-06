@@ -1,0 +1,8 @@
+# 装进 v2 自己的专用虚拟环境 .venv/（bash start.sh 会自动建）。
+# 别装进 v1 的 .venv 或其他共享环境：那里预装了 google-cloud-aiplatform 2.10.0，
+# 它要求 google-genai<3.0，而本项目要 google-genai>=3.5，pip 会报依赖冲突警告。
+# 本项目根本不用 google-cloud-aiplatform 这个包（只用 google-genai SDK），
+# 干净环境里没有这条冲突。
+google-genai>=3.5.0
+numpy
+scipy

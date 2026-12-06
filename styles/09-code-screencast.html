@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>09 代码录屏</title>
+<style>html,body{margin:0;padding:0;background:#15171c;overflow:hidden}#stage{position:relative;width:1920px;height:1080px}canvas{position:absolute;inset:0;width:1920px;height:1080px}</style></head>
+<body><div id="stage"><canvas id="c" width="1920" height="1080"></canvas></div>
+<script src="semantic.js"></script>
+<script>
+const __q=new URLSearchParams(location.search);
+const __THEMES={'coral-noir':{bg:'#0e0e0d',ink:'#f5f0e8',accent:'#d97757',second:'#ffcf5c'},'claude-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#d97757',second:'#c9a45a'},'aqua-morandi':{bg:'#eef4f2',ink:'#24343a',accent:'#7fb3a8',second:'#e6c2c6'},'amber-noir':{bg:'#12100c',ink:'#f5ead2',accent:'#c9a45a',second:'#8f6b3d'},'blueprint-stone':{bg:'#e8edf2',ink:'#1c2a44',accent:'#2456d6',second:'#c2452d'},'graphite-signal':{bg:'#16181a',ink:'#eef1f2',accent:'#ff4a1f',second:'#3d68ff'},'celadon-paper':{bg:'#eef0e6',ink:'#22302e',accent:'#06525c',second:'#8fb9bc'},'crimson-theater':{bg:'#140a0c',ink:'#f2e8e4',accent:'#b11226',second:'#e2e2e2'},'whiteboard-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#c0392b',second:'#2f6fd0'},'whiteboard-dark':{bg:'#20211f',ink:'#f5f0e8',accent:'#ffcf5c',second:'#7fb3a8'}};
+const T=__THEMES[__q.get('theme')]||__THEMES['coral-noir'];
+const __FONTS={default:'"PingFang SC","Hiragino Sans GB",sans-serif',song:'"Songti SC","STSong",serif',kai:'"Kaiti SC","STKaiti",serif',yuan:'"Yuanti SC","STYuanti",sans-serif',heiti:'"Heiti SC","STHeiti",sans-serif',libian:'"Libian SC","STLiti",serif',lantinghei:'"Lantinghei SC",sans-serif',baoli:'"Baoli SC",sans-serif',wawati:'"Wawati SC",sans-serif',xingkai:'"Xingkai SC","STXingkai",serif',weibe:'"Weibe SC",sans-serif'};
+const FONT=__FONTS[__q.get('font')]||__FONTS.default;
+
+const CONTENT=__q.get('content')==='1';
+const CTITLE=(__q.get('title')||'').slice(0,16);
+const CKEY=(__q.get('keyword')||CTITLE).slice(0,12);
+const CLINE=(__q.get('line')||CTITLE).slice(0,16);
+const CTEXT=(__q.get('text')||'').slice(0,120);
+let CLABELS=[];try{CLABELS=JSON.parse(__q.get('labels')||'[]');}catch(e){}
+CLABELS=Array.isArray(CLABELS)?CLABELS.map(x=>String(x).slice(0,12)).filter(Boolean):[];
+function clabel(i,fallback){return CLABELS.length?CLABELS[i%CLABELS.length]:fallback;}
+let CVISUAL=null;try{CVISUAL=JSON.parse(__q.get('visual')||'null');}catch(e){}
+const CDURATION=Math.max(.1,parseFloat(__q.get('duration')||'3')||3);
+function drawSemanticScene(t){return CONTENT&&window.SemanticScene&&SemanticScene.draw(ctx,t,{style:'09-code-screencast.html',T,FONT,visual:CVISUAL,title:CTITLE,keyword:CKEY,line:CLINE,text:CTEXT,labels:CLABELS,duration:CDURATION});}
+
+function __lum(h){const n=parseInt(h.slice(1),16);return 0.2126*((n>>16)&255)/255+0.7152*((n>>8)&255)/255+0.0722*(n&255)/255;}
+const IS_LIGHT=__lum(T.bg)>0.55;
+function shade(hex,amt){const n=parseInt(hex.slice(1),16);const c=function(v){return Math.max(0,Math.min(255,v));};return 'rgb('+c(((n>>16)&255)+amt)+','+c(((n>>8)&255)+amt)+','+c((n&255)+amt)+')';}
+function __rgba(hex,a){const n=parseInt(hex.slice(1),16);return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';}
+const CAPINK=__lum(T.accent)>0.62?'#171512':'#fff';
+const PANEL=IS_LIGHT?shade(T.bg,-14):shade(T.bg,22);
+const PANEL2=IS_LIGHT?shade(T.bg,-30):shade(T.bg,40);
+document.documentElement.style.background=T.bg;document.body.style.background=T.bg;
+/* 09 Code screencast — editor + file tree + typed code + live preview.
+   Fix for v1 flaw: the preview is real and full from beat 1, the code
+   area is filled with 9 lines (not 2 lines in a mostly-empty black box),
+   and typing speed is matched to the 3s segment.
+   frame = f(t) only. */
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+window.DURATION=3;const W=1920,H=1080;
+const LINES=CONTENT?[
+  ['// '+(CLINE||CTITLE||'本段内容'),'fn'],['const topic = "'+(CKEY||CTITLE||'核心概念')+'";','str'],
+  ['const input = "'+clabel(0,'问题')+'";','code'],['const method = "'+clabel(1,'方法')+'";','code'],
+  ['const result = explain(topic, input);','code'],['render(result);','code'],
+  ['// '+clabel(2,'结果'),'str'],['console.log(result);','code'],['// done','fn']]:[
+  ['function renderFrame(t) {','fn'],['  const r = 340 + 60 * Math.sin(t * 2);','code'],
+  ['  const x = 960 + r * Math.cos(t * 3);','code'],['  const y = 540 + r * Math.sin(t * 6);','code'],
+  ['  ctx.fillStyle = `hsl(${(t*60)%360} 80% 60%)`;','str'],['  ctx.beginPath();','code'],
+  ['  ctx.arc(x, y, 26, 0, Math.PI * 2);','code'],['  ctx.fill();','code'],['}','fn']];
+const COLORS={fn:IS_LIGHT?'#2456d6':'#82aaff',code:IS_LIGHT?'#2a2724':'#d7dae0',str:IS_LIGHT?'#2f7a3d':'#c3e88d'};
+function capsule(t){if(CONTENT)return;ctx.save();ctx.fillStyle=T.accent;ctx.beginPath();ctx.roundRect(56,52,330,54,27);ctx.fill();ctx.fillStyle=CAPINK;ctx.font='700 28px "+FONT+",sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('09 代码录屏 · 渲染',76,80);ctx.restore();}
+function draw(t){
+  if(drawSemanticScene(t))return;
+  ctx.fillStyle=T.bg;ctx.fillRect(0,0,W,H);
+  // window chrome
+  ctx.fillStyle=PANEL;ctx.fillRect(80,140,1760,840);
+  ctx.fillStyle='#ff5f57';ctx.beginPath();ctx.arc(120,175,11,0,6.283);ctx.fill();
+  ctx.fillStyle='#febc2e';ctx.beginPath();ctx.arc(155,175,11,0,6.283);ctx.fill();
+  ctx.fillStyle='#28c840';ctx.beginPath();ctx.arc(190,175,11,0,6.283);ctx.fill();
+  ctx.fillStyle=T.ink;ctx.font='500 26px monospace';ctx.textAlign='left';ctx.fillText(CONTENT?'topic.js':'renderFrame.js',230,183);
+  // file tree
+  ctx.fillStyle=__rgba(T.ink,0.5);ctx.font='500 26px monospace';
+  (CONTENT?['topic.js','notes.md','input.txt','method /','result /','README.md','package.json']:['renderFrame.js','palette.js','index.html','fonts /','audio /','README.md','package.json']).forEach((f,i)=>{ctx.fillStyle=i===0?T.ink:__rgba(T.ink,0.55);ctx.fillText((i===0?'▸ ':'  ')+f,110,250+i*52);});
+  // code, typed: chars = floor((t-start)/charPerSec), 9 lines fill the pane
+  const totalChars=LINES.reduce((a,l)=>a+l[0].length,0);
+  const typed=Math.floor(t/3*totalChars*1.15);
+  let remaining=typed;
+  ctx.font='500 30px "JetBrains Mono",Menlo,monospace';ctx.textBaseline='alphabetic';
+  LINES.forEach((ln,i)=>{
+    const y=260+i*62;
+    ctx.fillStyle=__rgba(T.ink,0.5);ctx.textAlign='right';ctx.fillText(String(i+1).padStart(2,'0'),430,y);
+    const take=Math.max(0,Math.min(ln[0].length,remaining)); remaining-=ln[0].length;
+    ctx.textAlign='left';ctx.fillStyle=COLORS[ln[1]];
+    ctx.fillText(ln[0].slice(0,take),460,y);
+    if(take>0 && take<ln[0].length){ctx.fillStyle=T.ink;ctx.fillRect(460+ctx.measureText(ln[0].slice(0,take)).width, y-28, 3, 36);}
+  });
+  // live preview: circle on a figure-8, HSL by t, lighter trail
+  const px0=1420,py0=560;
+  ctx.save();ctx.strokeStyle=__rgba(T.ink,0.12);ctx.strokeRect(1180,220,560,560);ctx.restore();
+  ctx.fillStyle=PANEL;ctx.fillRect(1180,220,560,560);
+  ctx.save();ctx.beginPath();ctx.rect(1180,220,560,560);ctx.clip();
+  ctx.globalCompositeOperation='lighter';
+  for(let i=0;i<18;i++){const tt=Math.max(0,t-i*0.03);const r=120+40*Math.sin(tt*2);const x=px0-80+r*Math.cos(tt*3)*0.9, y=py0-40+r*Math.sin(tt*6)*0.55;ctx.fillStyle=`hsla(${(tt*60)%360} 80% 60% / ${0.5-i*0.025})`;ctx.beginPath();ctx.arc(x,y,26,0,6.283);ctx.fill();}
+  ctx.globalCompositeOperation='source-over';ctx.restore();
+  ctx.fillStyle=T.ink;ctx.font='500 28px "+FONT+",sans-serif';ctx.textAlign='left';
+  ctx.fillText(CONTENT?(CKEY||CTITLE||'核心概念'):'t = 当前时间（秒），每帧都在变',1180,840);
+  // status bar: real bar 980-1080 (was height 0, text floated on bare bg)
+  ctx.fillStyle=PANEL2;ctx.fillRect(80,980,1760,100);
+  ctx.fillStyle=__rgba(T.ink,0.55);ctx.font='500 24px monospace';ctx.fillText('UTF-8 · JavaScript · Ln '+(Math.min(9,Math.floor(t/3*9)+1))+', Col '+Math.max(1,typed%40),110,1020);
+  capsule(t);
+  if(!CONTENT){ctx.save();ctx.fillStyle=T.ink;ctx.font='700 30px monospace';ctx.textAlign='right';ctx.fillText((3-t).toFixed(1)+'s',1864,1020);ctx.restore();}
+}
+window.renderFrame=draw;
+if(document.fonts&&document.fonts.ready){document.fonts.ready.then(()=>{window.__ready=true;draw(0);});}else{window.__ready=true;}
+draw(0);
+</script></body></html>

@@ -1,0 +1,9 @@
+{
+  "name": "local-video-studio",
+  "version": "0.2.0",
+  "description": "Local frame-by-frame video studio, based on Moessif/code-video-showcase (MIT)",
+  "type": "module",
+  "dependencies": {
+    "playwright": "^1.65.2"
+  }
+}

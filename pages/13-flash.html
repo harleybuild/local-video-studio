@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>13 闪切</title>
+<style>html,body{margin:0;padding:0;background:#04091a;overflow:hidden}#stage{position:relative;width:1920px;height:1080px}canvas{position:absolute;inset:0;width:1920px;height:1080px}</style></head>
+<body><div id="stage"><canvas id="c" width="1920" height="1080"></canvas></div>
+<script>
+const __q=new URLSearchParams(location.search);
+const __THEMES={'coral-noir':{bg:'#0e0e0d',ink:'#f5f0e8',accent:'#d97757',second:'#ffcf5c'},'claude-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#d97757',second:'#c9a45a'},'aqua-morandi':{bg:'#eef4f2',ink:'#24343a',accent:'#7fb3a8',second:'#e6c2c6'},'amber-noir':{bg:'#12100c',ink:'#f5ead2',accent:'#c9a45a',second:'#8f6b3d'},'blueprint-stone':{bg:'#e8edf2',ink:'#1c2a44',accent:'#2456d6',second:'#c2452d'},'graphite-signal':{bg:'#16181a',ink:'#eef1f2',accent:'#ff4a1f',second:'#3d68ff'},'celadon-paper':{bg:'#eef0e6',ink:'#22302e',accent:'#06525c',second:'#8fb9bc'},'crimson-theater':{bg:'#140a0c',ink:'#f2e8e4',accent:'#b11226',second:'#e2e2e2'},'whiteboard-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#c0392b',second:'#2f6fd0'},'whiteboard-dark':{bg:'#20211f',ink:'#f5f0e8',accent:'#ffcf5c',second:'#7fb3a8'}};
+const T=__THEMES[__q.get('theme')]||__THEMES['coral-noir'];
+const __FONTS={default:'"PingFang SC","Hiragino Sans GB",sans-serif',song:'"Songti SC","STSong",serif',kai:'"Kaiti SC","STKaiti",serif',yuan:'"Yuanti SC","STYuanti",sans-serif',heiti:'"Heiti SC","STHeiti",sans-serif',libian:'"Libian SC","STLiti",serif',lantinghei:'"Lantinghei SC",sans-serif',baoli:'"Baoli SC",sans-serif',wawati:'"Wawati SC",sans-serif',xingkai:'"Xingkai SC","STXingkai",serif',weibe:'"Weibe SC",sans-serif'};
+const FONT=__FONTS[__q.get('font')]||__FONTS.default;
+
+function __lum(h){const n=parseInt(h.slice(1),16);return 0.2126*((n>>16)&255)/255+0.7152*((n>>8)&255)/255+0.0722*(n&255)/255;}
+const IS_LIGHT=__lum(T.bg)>0.55;
+function shade(hex,amt){const n=parseInt(hex.slice(1),16);const c=function(v){return Math.max(0,Math.min(255,v));};return 'rgb('+c(((n>>16)&255)+amt)+','+c(((n>>8)&255)+amt)+','+c((n&255)+amt)+')';}
+function __rgba(hex,a){const n=parseInt(hex.slice(1),16);return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';}
+document.documentElement.style.background=T.bg;document.body.style.background=T.bg;
+/* 13 Flash cuts — 2s, 8 cuts x 0.25s. Each cut flashes one style's number +
+   name, white flash at the cut boundary. frame = f(t) only. */
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+window.DURATION=2;const W=1920,H=1080;
+const DEFAULT_CUTS=[
+  ['01','扁平科普'],['02','数学动画'],['03','极简发布会'],['04','手绘白板'],
+  ['05','赛博故障'],['06','水墨国风'],['07','数据可视化'],['08','8-bit 像素'],
+];
+let CUTS=DEFAULT_CUTS;
+try{
+  const labels=JSON.parse(__q.get('labels')||'[]');
+  if(Array.isArray(labels)&&labels.length){
+    CUTS=Array.from({length:8},(_,i)=>[String(i+1).padStart(2,'0'),String(labels[i%labels.length]).slice(0,10)]);
+  }
+}catch(e){}
+function draw(t){
+  const cut=Math.min(7, Math.floor(t/0.25));
+  const u=t-cut*0.25; // 0..0.25 within the cut
+  const [num, name]=CUTS[cut];
+  ctx.fillStyle=T.bg;ctx.fillRect(0,0,W,H);
+  // accent side bar sweeps in
+  const bx=Math.min(1, u/0.08)*140;
+  ctx.fillStyle=T.accent;ctx.fillRect(0,0,90+bx,H);
+  // big number + name, slam in on the cut
+  const sc=1.25-0.25*Math.min(1,u/0.08);
+  ctx.save();ctx.translate(300,560);ctx.scale(sc,sc);
+  ctx.fillStyle=T.accent;ctx.font='900 320px "SF Mono",monospace';ctx.textAlign='left';ctx.textBaseline='middle';
+  ctx.fillText(num,0,0);ctx.restore();
+  ctx.save();ctx.globalAlpha=Math.min(1,u/0.06);
+  ctx.fillStyle=T.ink;ctx.font='900 '+(name.length>7?72:name.length>5?88:110)+'px "+FONT+","Hiragino Sans GB",sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
+  ctx.fillText(name,760,540);ctx.restore();
+  // cut index dots
+  for(let i=0;i<8;i++){ ctx.fillStyle=i===cut?T.accent:__rgba(T.ink,0.3); ctx.beginPath(); ctx.arc(760+i*46,700,10,0,6.283); ctx.fill(); }
+  // white flash at the cut boundary, first 0.06s
+  const fl=Math.max(0, 1-u/0.06);
+  if(fl>0){ ctx.fillStyle='rgba(255,255,255,'+(fl*0.85)+')'; ctx.fillRect(0,0,W,H); }
+}
+window.renderFrame=draw;
+if(document.fonts&&document.fonts.ready){document.fonts.ready.then(()=>{window.__ready=true;draw(0);});}else{window.__ready=true;}
+draw(0);
+</script></body></html>

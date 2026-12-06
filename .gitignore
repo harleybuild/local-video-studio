@@ -1,0 +1,20 @@
+# 本机密钥与生成物，不进仓库
+planner-config.json
+fish-config.json
+.venv/
+node_modules/
+__pycache__/
+projects/
+out/
+work/
+*.mp4
+!assets/demo-61s.mp4
+*.wav
+*.log
+*.pyc
+.env*
+*.pem
+*.key
+.DS_Store
+# 验证截图是测试产物，不进仓库（验证脚本本身保留）
+verify/*.png

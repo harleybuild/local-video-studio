@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>文本风格段</title>
+<style>
+  html,body{margin:0;padding:0;background:#0e0e0d;overflow:hidden}
+  #stage{position:relative;width:1920px;height:1080px;overflow:hidden}
+  #styleFrame{position:absolute;inset:0;width:1920px;height:1080px;border:0}
+  #caption{position:absolute;left:96px;right:96px;bottom:58px;padding:26px 38px 30px;border-radius:26px;box-sizing:border-box;box-shadow:0 24px 70px rgba(0,0,0,.28)}
+  #captionBar{width:72px;height:8px;border-radius:99px;margin-bottom:16px}
+  #captionTitle{font-size:25px;font-weight:800;letter-spacing:.08em;margin-bottom:8px}
+  #captionText{font-size:46px;line-height:1.38;font-weight:750;letter-spacing:.01em;max-height:190px;overflow:hidden}
+  #progress{position:absolute;left:0;bottom:0;height:7px;width:0}
+</style></head>
+<body>
+<div id="stage">
+  <iframe id="styleFrame" title="风格画面"></iframe>
+  <div id="caption">
+    <div id="captionBar"></div>
+    <div id="captionTitle"></div>
+    <div id="captionText"></div>
+  </div>
+  <div id="progress"></div>
+  <div id="flash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none"></div>
+</div>
+<script>
+const q=new URLSearchParams(location.search);
+const THEMES={'coral-noir':{bg:'#0e0e0d',ink:'#f5f0e8',accent:'#d97757'},'claude-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#d97757'},'aqua-morandi':{bg:'#eef4f2',ink:'#24343a',accent:'#7fb3a8'},'amber-noir':{bg:'#12100c',ink:'#f5ead2',accent:'#c9a45a'},'blueprint-stone':{bg:'#e8edf2',ink:'#1c2a44',accent:'#2456d6'},'graphite-signal':{bg:'#16181a',ink:'#eef1f2',accent:'#ff4a1f'},'celadon-paper':{bg:'#eef0e6',ink:'#22302e',accent:'#06525c'},'crimson-theater':{bg:'#140a0c',ink:'#f2e8e4',accent:'#b11226'},'whiteboard-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#c0392b'},'whiteboard-dark':{bg:'#20211f',ink:'#f5f0e8',accent:'#ffcf5c'}};
+const FONTS={default:'"PingFang SC","Hiragino Sans GB",sans-serif',song:'"Songti SC","STSong",serif',kai:'"Kaiti SC","STKaiti",serif',yuan:'"Yuanti SC","STYuanti",sans-serif',heiti:'"Heiti SC","STHeiti",sans-serif',libian:'"Libian SC","STLiti",serif',lantinghei:'"Lantinghei SC",sans-serif',baoli:'"Baoli SC",sans-serif',wawati:'"Wawati SC",sans-serif',xingkai:'"Xingkai SC","STXingkai",serif',weibe:'"Weibe SC",sans-serif'};
+const themeName=q.get('theme')||'coral-noir';
+const T=THEMES[themeName]||THEMES['coral-noir'];
+const FONT=FONTS[q.get('font')]||FONTS.default;
+const DURATION=Math.max(.1,parseFloat(q.get('duration')||'3')||3);
+window.DURATION=DURATION;
+function lum(hex){const n=parseInt(hex.slice(1),16);return .2126*((n>>16)&255)/255+.7152*((n>>8)&255)/255+.0722*(n&255)/255;}
+function rgba(hex,a){const n=parseInt(hex.slice(1),16);return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';}
+const light=lum(T.bg)>.55;
+document.documentElement.style.background=T.bg;
+document.body.style.background=T.bg;
+document.body.style.fontFamily=FONT;
+const caption=document.getElementById('caption');
+if(q.get('caption')==='0'){caption.style.display='none';document.getElementById('progress').style.display='none';}
+caption.style.background=light?rgba(T.bg,.9):'rgba(8,8,7,.74)';
+caption.style.color=T.ink;
+caption.style.border='1px solid '+rgba(T.ink,.18);
+document.getElementById('captionBar').style.background=T.accent;
+const titleEl=document.getElementById('captionTitle');
+titleEl.style.color=T.accent;
+const index=q.get('index')||'';
+const title=q.get('title')||'文本展示片';
+titleEl.textContent=(index?index+' · ':'')+title;
+document.getElementById('captionText').textContent=q.get('text')||'';
+document.getElementById('progress').style.background=T.accent;
+
+const styleFile=/^\d\d-[a-z0-9-]+\.html$/.test(q.get('style')||'')?q.get('style'):'01-flat-science.html';
+const frame=document.getElementById('styleFrame');
+const bodyText=q.get('text')||'';
+const line=q.get('line')||title;
+const rawLabels=[line,title,...bodyText.split(/[，。！？!?；;：:、\n]/)];
+const labels=[...new Set(rawLabels.map(x=>String(x).trim()).filter(x=>x.length>=2).map(x=>x.slice(0,8)))].slice(0,7);
+frame.src='../styles/'+styleFile+'?theme='+encodeURIComponent(themeName)
+  +'&font='+encodeURIComponent(q.get('font')||'default')
+  +'&content=1&title='+encodeURIComponent(title)
+  +'&keyword='+encodeURIComponent(title)
+  +'&line='+encodeURIComponent(line)
+  +'&text='+encodeURIComponent(bodyText)
+  +'&labels='+encodeURIComponent(JSON.stringify(labels))
+  +'&visual='+encodeURIComponent(q.get('visual')||'')
+  +'&duration='+encodeURIComponent(String(DURATION));
+
+function draw(t){
+  const tt=Math.max(0,Math.min(DURATION,t));
+  const w=frame.contentWindow;
+  if(w&&typeof w.renderFrame==='function'){
+    // 风格页按 3 秒设计；文本段更长时把动画均匀拉开，不让它提前停住。
+    w.renderFrame(Math.min(2.999,tt*3/DURATION));
+  }
+  if(q.get('impact')==='1'){
+    // 上游卡点冲击：白闪 0.85→0（0.12s）、缩放 1.13→1（0.32s）、抖动 14px 衰减（0.16s）、之后缓慢推镜 1→1.05
+    const flash=Math.max(0,.85*(1-tt/.12));
+    document.getElementById('flash').style.opacity=String(tt<.12?flash:0);
+    const sp=Math.min(1,tt/.32), se=1-Math.pow(1-sp,3);
+    const push=1+.05*Math.min(1,Math.max(0,(tt-.32)/Math.max(.1,DURATION-.32)));
+    const scale=(1.13-.13*se)*push;
+    const shake=tt<.16?14*(1-tt/.16):0;
+    const sx=Math.sin(tt*180)*shake, sy=Math.cos(tt*230)*shake*.7;
+    frame.style.transform='translate('+sx+'px,'+sy+'px) scale('+scale+')';
+  }
+  const p=Math.min(1,tt/.35);
+  const e=1-Math.pow(1-p,3);
+  caption.style.opacity=String(e);
+  caption.style.transform='translateY('+((1-e)*38)+'px)';
+  document.getElementById('progress').style.width=(tt/DURATION*100)+'%';
+}
+window.renderFrame=draw;
+let waited=0;
+const timer=setInterval(()=>{
+  waited+=50;
+  const w=frame.contentWindow;
+  if(w&&w.__ready){clearInterval(timer);draw(0);window.__ready=true;}
+  else if(w&&w.__bootError){clearInterval(timer);window.__bootError=w.__bootError;}
+  else if(waited>15000){clearInterval(timer);window.__bootError='style page did not become ready';}
+},50);
+draw(0);
+</script></body></html>

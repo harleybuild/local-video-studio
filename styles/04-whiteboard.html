@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>04 手绘白板</title>
+<style>html,body{margin:0;padding:0;background:#f4efe6;overflow:hidden}#stage{position:relative;width:1920px;height:1080px}svg{position:absolute;inset:0;width:1920px;height:1080px}canvas{position:absolute;inset:0;width:1920px;height:1080px;pointer-events:none}</style></head>
+<body><div id="stage">
+<svg viewBox="0 0 1920 1080" aria-hidden="true">
+  <defs>
+    <filter id="wobble" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.02 0.04" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.5"/></filter>
+  </defs>
+  <g filter="url(#wobble)" fill="none" stroke="#2a2724" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path id="p-title" pathLength="100" d="M180 210 H900" stroke="#c0392b" stroke-width="10"/>
+    <path id="p-bulb" pathLength="100" d="M340 560 a90 90 0 1 1 60 -120 a90 90 0 0 1 40 150 M400 620 v70 M370 690 h60"/>
+    <path id="p-arrow1" pathLength="100" d="M520 560 H640 M610 530 L645 560 L610 590"/>
+    <path id="p-code" pathLength="100" d="M700 480 h240 v180 h-240 z M740 540 l-28 28 28 28 M900 540 l28 28 -28 28 M800 520 l-24 76"/>
+    <path id="p-arrow2" pathLength="100" d="M990 560 H1110 M1080 530 L1115 560 L1080 590"/>
+    <path id="p-board" pathLength="100" d="M1170 480 h260 v180 h-260 z M1170 530 h260 M1230 480 v-24 h140 v24 M1260 600 l36 -36 36 36"/>
+    <circle id="p-circle" pathLength="100" cx="820" cy="570" r="150" stroke="#c0392b" stroke-width="9"/>
+  </g>
+  <g font-family="'Long Cang','Kaiti SC',serif" fill="#2a2724">
+    <text id="t-title" x="180" y="170" font-size="72">如何用 AI 做一支视频？</text>
+    <text id="t-node1" x="340" y="760" font-size="42" text-anchor="middle">想法</text>
+    <text id="t-node2" x="820" y="760" font-size="42" text-anchor="middle">代码</text>
+    <text id="t-node3" x="1300" y="760" font-size="42" text-anchor="middle">视频</text>
+    <text id="t-note" x="820" y="360" font-size="40" fill="#c0392b">关键一步！</text>
+  </g>
+</svg>
+<canvas id="c" width="1920" height="1080"></canvas>
+</div>
+<script src="semantic.js"></script>
+<script>
+const __q=new URLSearchParams(location.search);
+const __THEMES={'coral-noir':{bg:'#0e0e0d',ink:'#f5f0e8',accent:'#d97757',second:'#ffcf5c'},'claude-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#d97757',second:'#c9a45a'},'aqua-morandi':{bg:'#eef4f2',ink:'#24343a',accent:'#7fb3a8',second:'#e6c2c6'},'amber-noir':{bg:'#12100c',ink:'#f5ead2',accent:'#c9a45a',second:'#8f6b3d'},'blueprint-stone':{bg:'#e8edf2',ink:'#1c2a44',accent:'#2456d6',second:'#c2452d'},'graphite-signal':{bg:'#16181a',ink:'#eef1f2',accent:'#ff4a1f',second:'#3d68ff'},'celadon-paper':{bg:'#eef0e6',ink:'#22302e',accent:'#06525c',second:'#8fb9bc'},'crimson-theater':{bg:'#140a0c',ink:'#f2e8e4',accent:'#b11226',second:'#e2e2e2'},'whiteboard-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#c0392b',second:'#2f6fd0'},'whiteboard-dark':{bg:'#20211f',ink:'#f5f0e8',accent:'#ffcf5c',second:'#7fb3a8'}};
+const T=__THEMES[__q.get('theme')]||__THEMES['coral-noir'];
+const __FONTS={default:'"PingFang SC","Hiragino Sans GB",sans-serif',song:'"Songti SC","STSong",serif',kai:'"Kaiti SC","STKaiti",serif',yuan:'"Yuanti SC","STYuanti",sans-serif',heiti:'"Heiti SC","STHeiti",sans-serif',libian:'"Libian SC","STLiti",serif',lantinghei:'"Lantinghei SC",sans-serif',baoli:'"Baoli SC",sans-serif',wawati:'"Wawati SC",sans-serif',xingkai:'"Xingkai SC","STXingkai",serif',weibe:'"Weibe SC",sans-serif'};
+const FONT=__FONTS[__q.get('font')]||__FONTS.default;
+
+const CONTENT=__q.get('content')==='1';
+const CTITLE=(__q.get('title')||'').slice(0,16);
+const CKEY=(__q.get('keyword')||CTITLE).slice(0,12);
+const CLINE=(__q.get('line')||CTITLE).slice(0,16);
+const CTEXT=(__q.get('text')||'').slice(0,120);
+let CLABELS=[];try{CLABELS=JSON.parse(__q.get('labels')||'[]');}catch(e){}
+CLABELS=Array.isArray(CLABELS)?CLABELS.map(x=>String(x).slice(0,12)).filter(Boolean):[];
+function clabel(i,fallback){return CLABELS.length?CLABELS[i%CLABELS.length]:fallback;}
+let CVISUAL=null;try{CVISUAL=JSON.parse(__q.get('visual')||'null');}catch(e){}
+const CDURATION=Math.max(.1,parseFloat(__q.get('duration')||'3')||3);
+function drawSemanticScene(t){return CONTENT&&window.SemanticScene&&SemanticScene.draw(ctx,t,{style:'04-whiteboard.html',T,FONT,visual:CVISUAL,title:CTITLE,keyword:CKEY,line:CLINE,text:CTEXT,labels:CLABELS,duration:CDURATION});}
+
+function __lum(h){const n=parseInt(h.slice(1),16);return 0.2126*((n>>16)&255)/255+0.7152*((n>>8)&255)/255+0.0722*(n&255)/255;}
+const IS_LIGHT=__lum(T.bg)>0.55;
+function shade(hex,amt){const n=parseInt(hex.slice(1),16);const c=function(v){return Math.max(0,Math.min(255,v));};return 'rgb('+c(((n>>16)&255)+amt)+','+c(((n>>8)&255)+amt)+','+c((n&255)+amt)+')';}
+function __rgba(hex,a){const n=parseInt(hex.slice(1),16);return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';}
+const CAPINK=__lum(T.accent)>0.62?'#171512':'#fff';
+const PANEL=IS_LIGHT?shade(T.bg,-14):shade(T.bg,22);
+const PANEL2=IS_LIGHT?shade(T.bg,-30):shade(T.bg,40);
+document.documentElement.style.background=T.bg;document.body.style.background=T.bg;
+
+/* Theme the SVG paper: strokes + text follow T.ink, red marks follow T.accent. */
+document.querySelectorAll('svg [stroke="#c0392b"]').forEach(function(e){e.setAttribute('stroke',T.accent);});
+document.querySelectorAll('svg [fill="#c0392b"]').forEach(function(e){e.setAttribute('fill',T.accent);});
+var __wb=document.querySelector('svg g[filter]'); if(__wb) __wb.setAttribute('stroke',T.ink);
+var __wt=document.querySelector('svg g[font-family]'); if(__wt) __wt.setAttribute('fill',T.ink);
+if(CONTENT){
+  document.getElementById('t-title').textContent=CLINE||CTITLE||'本段内容';
+  document.getElementById('t-node1').textContent=clabel(0,'问题');
+  document.getElementById('t-node2').textContent=clabel(1,'方法');
+  document.getElementById('t-node3').textContent=clabel(2,'结果');
+  document.getElementById('t-note').textContent=CKEY||'核心概念';
+}
+/* 04 Whiteboard — SVG stroke-dashoffset, feTurbulence boil, paper texture.
+   Reveal is fast: title beat 0-1, bulb beat 2, code beat 3, board beat 4,
+   red circle + note beat 5. v1 flaw fixed: no 2s of empty boxes.
+   frame = f(t) only, seeded. No CSS animation, rAF, Date.now, Math.random. */
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+window.DURATION=3;const W=1920,H=1080;
+const steps=[['p-title',0,0.5],['p-bulb',0.5,1.0],['p-arrow1',1.0,1.3],['p-code',1.3,1.8],['p-arrow2',1.8,2.1],['p-board',2.1,2.6],['p-circle',2.6,3.0]];
+function draw(t){
+  if(drawSemanticScene(t))return;
+  ctx.clearRect(0,0,W,H);
+  // paper texture: deterministic speckles, precomputed positions
+  ctx.fillStyle=__rgba(T.ink,0.06);
+  for(let i=0;i<160;i++){const x=(i*137)%W, y=(i*251)%H; ctx.fillRect(x,y,2,2);}
+  for(const [id,a,b] of steps){
+    const el=document.getElementById(id); if(!el) continue;
+    const p=Math.max(0,Math.min(1,(t-a)/(b-a)));
+    el.style.strokeDasharray='100'; el.style.strokeDashoffset=String(100*(1-p));
+    el.style.opacity = p>0 ? '1' : '0';
+  }
+  document.getElementById('t-title').style.opacity = t>0.05 ? '1' : '0';
+  // marker pen follows the current drawing point
+  const penX = 340 + Math.min(1,t/3)*960, penY = 560 + Math.sin(t*4)*18;
+  ctx.save(); ctx.translate(penX,penY); ctx.rotate(-0.5);
+  ctx.fillStyle=T.accent; ctx.fillRect(-4,-46,10,52); ctx.fillStyle=T.ink; ctx.fillRect(-4,6,10,14); ctx.restore();
+  // capsule + countdown, dark ink on paper
+  if(!CONTENT){
+    ctx.save(); ctx.fillStyle=T.accent; ctx.beginPath(); ctx.roundRect(56,52,330,54,27); ctx.fill();
+    ctx.fillStyle=CAPINK; ctx.font='700 28px "+FONT+",sans-serif'; ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillText('04 手绘白板 · 讲解',76,80); ctx.restore();
+  }
+  if(!CONTENT){ctx.save();ctx.fillStyle=T.ink;ctx.font='700 30px monospace';ctx.textAlign='right';ctx.fillText((3-t).toFixed(1)+'s',1864,1020);ctx.restore();}
+}
+window.renderFrame=draw;
+if(document.fonts&&document.fonts.ready){document.fonts.ready.then(()=>{window.__ready=true;draw(0);});}else{window.__ready=true;}
+draw(0);
+</script></body></html>

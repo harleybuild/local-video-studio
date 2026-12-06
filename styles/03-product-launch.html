@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>03 极简发布会</title>
+<style>html,body{margin:0;padding:0;background:#050505;overflow:hidden}#stage{position:relative;width:1920px;height:1080px}canvas{position:absolute;inset:0;width:1920px;height:1080px}#gl{pointer-events:none}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
+</head>
+<body><div id="stage"><canvas id="c" width="1920" height="1080"></canvas><canvas id="gl" width="1920" height="1080"></canvas></div>
+<script src="semantic.js"></script>
+<script>
+const __q=new URLSearchParams(location.search);
+const __THEMES={'coral-noir':{bg:'#0e0e0d',ink:'#f5f0e8',accent:'#d97757',second:'#ffcf5c'},'claude-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#d97757',second:'#c9a45a'},'aqua-morandi':{bg:'#eef4f2',ink:'#24343a',accent:'#7fb3a8',second:'#e6c2c6'},'amber-noir':{bg:'#12100c',ink:'#f5ead2',accent:'#c9a45a',second:'#8f6b3d'},'blueprint-stone':{bg:'#e8edf2',ink:'#1c2a44',accent:'#2456d6',second:'#c2452d'},'graphite-signal':{bg:'#16181a',ink:'#eef1f2',accent:'#ff4a1f',second:'#3d68ff'},'celadon-paper':{bg:'#eef0e6',ink:'#22302e',accent:'#06525c',second:'#8fb9bc'},'crimson-theater':{bg:'#140a0c',ink:'#f2e8e4',accent:'#b11226',second:'#e2e2e2'},'whiteboard-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#c0392b',second:'#2f6fd0'},'whiteboard-dark':{bg:'#20211f',ink:'#f5f0e8',accent:'#ffcf5c',second:'#7fb3a8'}};
+const T=__THEMES[__q.get('theme')]||__THEMES['coral-noir'];
+const __FONTS={default:'"PingFang SC","Hiragino Sans GB",sans-serif',song:'"Songti SC","STSong",serif',kai:'"Kaiti SC","STKaiti",serif',yuan:'"Yuanti SC","STYuanti",sans-serif',heiti:'"Heiti SC","STHeiti",sans-serif',libian:'"Libian SC","STLiti",serif',lantinghei:'"Lantinghei SC",sans-serif',baoli:'"Baoli SC",sans-serif',wawati:'"Wawati SC",sans-serif',xingkai:'"Xingkai SC","STXingkai",serif',weibe:'"Weibe SC",sans-serif'};
+const FONT=__FONTS[__q.get('font')]||__FONTS.default;
+
+const CONTENT=__q.get('content')==='1';
+const CTITLE=(__q.get('title')||'').slice(0,16);
+const CKEY=(__q.get('keyword')||CTITLE).slice(0,12);
+const CLINE=(__q.get('line')||CTITLE).slice(0,16);
+const CTEXT=(__q.get('text')||'').slice(0,120);
+let CLABELS=[];try{CLABELS=JSON.parse(__q.get('labels')||'[]');}catch(e){}
+CLABELS=Array.isArray(CLABELS)?CLABELS.map(x=>String(x).slice(0,12)).filter(Boolean):[];
+function clabel(i,fallback){return CLABELS.length?CLABELS[i%CLABELS.length]:fallback;}
+let CVISUAL=null;try{CVISUAL=JSON.parse(__q.get('visual')||'null');}catch(e){}
+const CDURATION=Math.max(.1,parseFloat(__q.get('duration')||'3')||3);
+function drawSemanticScene(t){return CONTENT&&window.SemanticScene&&SemanticScene.draw(ctx,t,{style:'03-product-launch.html',T,FONT,visual:CVISUAL,title:CTITLE,keyword:CKEY,line:CLINE,text:CTEXT,labels:CLABELS,duration:CDURATION});}
+
+function __lum(h){const n=parseInt(h.slice(1),16);return 0.2126*((n>>16)&255)/255+0.7152*((n>>8)&255)/255+0.0722*(n&255)/255;}
+const IS_LIGHT=__lum(T.bg)>0.55;
+function shade(hex,amt){const n=parseInt(hex.slice(1),16);const c=function(v){return Math.max(0,Math.min(255,v));};return 'rgb('+c(((n>>16)&255)+amt)+','+c(((n>>8)&255)+amt)+','+c((n&255)+amt)+')';}
+function __rgba(hex,a){const n=parseInt(hex.slice(1),16);return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';}
+const CAPINK=__lum(T.accent)>0.62?'#171512':'#fff';
+document.documentElement.style.background=T.bg;document.body.style.background=T.bg;
+/* 03 Product launch — REAL Three.js: LatheGeometry metal band +
+   MeshPhysicalMaterial + RoomEnvironment/PMREM, emissive LED halo arc,
+   orbiting point light, soft shadow on a transparent ground.
+   The 2D canvas underneath paints bg / rim lights / words / text only;
+   the WebGL canvas sits on top (alpha) and paints just the ring.
+   frame = f(t) only. __ready is set by the module script, not here. */
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+if(CONTENT)document.getElementById('gl').style.display='none';
+window.DURATION=3;const W=1920,H=1080;
+function capsule(t){if(CONTENT)return;ctx.save();ctx.fillStyle=T.accent;ctx.beginPath();ctx.roundRect(56,52,330,54,27);ctx.fill();ctx.fillStyle=CAPINK;ctx.font='700 28px "+FONT+",sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('03 极简发布会 · 产品',76,80);ctx.restore();}
+function countdown(t){if(CONTENT)return;ctx.save();ctx.fillStyle=T.ink;ctx.font='700 30px monospace';ctx.textAlign='right';ctx.fillText((3-t).toFixed(1)+'s',1864,1020);ctx.restore();}
+function draw2D(t){
+  if(drawSemanticScene(t))return;
+  const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,shade(T.bg,-10));bg.addColorStop(1,T.bg);ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  // rim lights
+  const pl=ctx.createRadialGradient(300,300,0,300,300,520);pl.addColorStop(0,'rgba(165,139,255,0.28)');pl.addColorStop(1,'rgba(165,139,255,0)');ctx.fillStyle=pl;ctx.fillRect(0,0,900,800);
+  const pr=ctx.createRadialGradient(1650,700,0,1650,700,520);pr.addColorStop(0,'rgba(255,138,92,0.24)');pr.addColorStop(1,'rgba(255,138,92,0)');ctx.fillStyle=pr;ctx.fillRect(1100,300,820,780);
+  // giant words, first 3 beats
+  const words=CONTENT?[CLINE||CTITLE||'本段内容',CKEY||'核心概念',clabel(2,CKEY||'核心概念')]:['更轻。','更快。','更聪明。'];
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  words.forEach((w,i)=>{const pIn=Math.max(0,Math.min(1,(t-i*0.5)/0.3));const pOut=i<2?Math.max(0,Math.min(1,(t-(i*0.5+0.5))/0.15)):0;const p=pIn*(1-pOut);if(p<=0)return;ctx.save();ctx.globalAlpha=p;ctx.font='900 '+(CONTENT&&w.length>6?72:110)+'px "+FONT+",sans-serif';
+    if(i===2){const gr=ctx.createLinearGradient(660,0,1260,0);if(IS_LIGHT){gr.addColorStop(0,'#7c3aed');gr.addColorStop(0.5,'#1f9bb5');gr.addColorStop(1,'#e85d3d');}else{gr.addColorStop(0,'#a58bff');gr.addColorStop(0.5,'#58c4dd');gr.addColorStop(1,'#ff8a5c');}ctx.fillStyle=gr;}else ctx.fillStyle=T.ink;
+    ctx.fillText(w,960,250+i*0);ctx.restore();});
+  // product name + tagline (appear with the ring at beat 3)
+  const rp=Math.max(0,Math.min(1,(t-1.5)/0.5));
+  if(rp>0){
+    ctx.textAlign='center';ctx.fillStyle=T.ink;ctx.font='700 54px "SF Mono",monospace';
+    ctx.save();ctx.globalAlpha=rp;ctx.fillText(CONTENT?(CKEY||CTITLE||'本段内容'):'N o v a   R i n g',960,930);ctx.restore();
+    ctx.fillStyle=__rgba(T.ink,0.65);ctx.font='500 30px "+FONT+",sans-serif';ctx.fillText(CONTENT?(CLINE||CTITLE||'核心概念'):'戴在指尖的 AI · 即将登场',960,985);
+  }
+  capsule(t);countdown(t);
+}
+window.__draw2D=draw2D;
+draw2D(0);
+// If the Three.js module fails to load, fail loudly instead of hanging.
+setTimeout(()=>{ if(!window.__threeReady && !window.__ready) window.__bootError='three.js module failed to load'; }, 10000);
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+try{
+  const glCanvas=document.getElementById('gl');
+  const renderer=new THREE.WebGLRenderer({canvas:glCanvas, alpha:true, antialias:true, preserveDrawingBuffer:true});
+  renderer.setSize(1920,1080,false);
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.0;
+  const scene=new THREE.Scene();
+  const pmrem=new THREE.PMREMGenerator(renderer);
+  scene.environment=pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const camera=new THREE.PerspectiveCamera(35, 1920/1080, 0.1, 100);
+  camera.position.set(0, 1.9, 5.2);
+  camera.lookAt(0, 0.5, 0);
+  // key light (casts the soft shadow) + cool fill
+  const key=new THREE.DirectionalLight(0xffffff, 2.2);
+  key.position.set(3, 6, 2.5); key.castShadow=true;
+  key.shadow.mapSize.set(1024,1024);
+  key.shadow.camera.left=-3; key.shadow.camera.right=3;
+  key.shadow.camera.top=3; key.shadow.camera.bottom=-3;
+  key.shadow.camera.far=20; key.shadow.bias=-0.0005;
+  scene.add(key);
+  scene.add(new THREE.DirectionalLight(0xbfd4ff, 0.5));
+  // ground: transparent shadow catcher
+  const ground=new THREE.Mesh(
+    new THREE.CircleGeometry(3.2, 48),
+    new THREE.ShadowMaterial({opacity:0.28}));
+  ground.rotation.x=-Math.PI/2; ground.position.y=-0.38; ground.receiveShadow=true;
+  scene.add(ground);
+  // the ring: lathe band, radius 1.07, cross-section 0.28 x 0.11
+  const ringGroup=new THREE.Group();
+  const pts=[];
+  const R=1.07, hw=0.14, hh=0.055;
+  pts.push(new THREE.Vector2(R-hw,-hh), new THREE.Vector2(R+hw,-hh),
+           new THREE.Vector2(R+hw,hh), new THREE.Vector2(R-hw,hh),
+           new THREE.Vector2(R-hw,-hh));
+  const metal=new THREE.MeshPhysicalMaterial({color:0xd8dde3, metalness:1.0, roughness:0.16,
+    clearcoat:1.0, clearcoatRoughness:0.12, envMapIntensity:1.25});
+  const ring=new THREE.Mesh(new THREE.LatheGeometry(pts, 160), metal);
+  ring.castShadow=true; ringGroup.add(ring);
+  // LED halo arc on the top face, hue cycles with t
+  const halo=new THREE.Mesh(
+    new THREE.TorusGeometry(R, 0.022, 16, 128, 2.4),
+    new THREE.MeshBasicMaterial({color:0xffffff}));
+  halo.rotation.x=-Math.PI/2; halo.rotation.z=0.2; halo.position.y=hh+0.005;
+  ringGroup.add(halo);
+  // orbiting point light for moving highlights
+  const orb=new THREE.PointLight(0xffffff, 24, 7, 1.6);
+  ringGroup.add(orb);
+  scene.add(ringGroup);
+  window.renderFrame=function(t){
+    window.__draw2D(t);
+    const rp=Math.max(0,Math.min(1,(t-1.5)/0.5));
+    ringGroup.visible=rp>0;
+    if(rp>0){
+      ringGroup.position.y=-0.5*(1-rp);
+      ringGroup.rotation.y=t*0.15;
+      halo.material.color.setHSL(((t*120)%360)/360, 0.9, 0.65);
+      const a=t*2;
+      orb.position.set(Math.cos(a)*1.7, 0.9, Math.sin(a)*1.7);
+    }
+    renderer.render(scene, camera);
+  };
+  window.__threeReady=true;
+  window.__ready=true;
+  window.renderFrame(0);
+}catch(e){
+  window.__bootError='three.js init failed: '+(e&&e.message||e);
+}
+</script></body></html>

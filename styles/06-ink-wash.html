@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>06 水墨国风</title>
+<style>html,body{margin:0;padding:0;background:#eae3d6;overflow:hidden}#stage{position:relative;width:1920px;height:1080px}canvas{position:absolute;inset:0;width:1920px;height:1080px}</style></head>
+<body><div id="stage"><canvas id="c" width="1920" height="1080"></canvas></div>
+<script src="semantic.js"></script>
+<script>
+const __q=new URLSearchParams(location.search);
+const __THEMES={'coral-noir':{bg:'#0e0e0d',ink:'#f5f0e8',accent:'#d97757',second:'#ffcf5c'},'claude-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#d97757',second:'#c9a45a'},'aqua-morandi':{bg:'#eef4f2',ink:'#24343a',accent:'#7fb3a8',second:'#e6c2c6'},'amber-noir':{bg:'#12100c',ink:'#f5ead2',accent:'#c9a45a',second:'#8f6b3d'},'blueprint-stone':{bg:'#e8edf2',ink:'#1c2a44',accent:'#2456d6',second:'#c2452d'},'graphite-signal':{bg:'#16181a',ink:'#eef1f2',accent:'#ff4a1f',second:'#3d68ff'},'celadon-paper':{bg:'#eef0e6',ink:'#22302e',accent:'#06525c',second:'#8fb9bc'},'crimson-theater':{bg:'#140a0c',ink:'#f2e8e4',accent:'#b11226',second:'#e2e2e2'},'whiteboard-light':{bg:'#f4efe6',ink:'#2a2724',accent:'#c0392b',second:'#2f6fd0'},'whiteboard-dark':{bg:'#20211f',ink:'#f5f0e8',accent:'#ffcf5c',second:'#7fb3a8'}};
+const T=__THEMES[__q.get('theme')]||__THEMES['coral-noir'];
+const __FONTS={default:'"PingFang SC","Hiragino Sans GB",sans-serif',song:'"Songti SC","STSong",serif',kai:'"Kaiti SC","STKaiti",serif',yuan:'"Yuanti SC","STYuanti",sans-serif',heiti:'"Heiti SC","STHeiti",sans-serif',libian:'"Libian SC","STLiti",serif',lantinghei:'"Lantinghei SC",sans-serif',baoli:'"Baoli SC",sans-serif',wawati:'"Wawati SC",sans-serif',xingkai:'"Xingkai SC","STXingkai",serif',weibe:'"Weibe SC",sans-serif'};
+const FONT=__FONTS[__q.get('font')]||__FONTS.default;
+
+const CONTENT=__q.get('content')==='1';
+const CTITLE=(__q.get('title')||'').slice(0,16);
+const CKEY=(__q.get('keyword')||CTITLE).slice(0,12);
+const CLINE=(__q.get('line')||CTITLE).slice(0,16);
+const CTEXT=(__q.get('text')||'').slice(0,120);
+let CLABELS=[];try{CLABELS=JSON.parse(__q.get('labels')||'[]');}catch(e){}
+CLABELS=Array.isArray(CLABELS)?CLABELS.map(x=>String(x).slice(0,12)).filter(Boolean):[];
+function clabel(i,fallback){return CLABELS.length?CLABELS[i%CLABELS.length]:fallback;}
+let CVISUAL=null;try{CVISUAL=JSON.parse(__q.get('visual')||'null');}catch(e){}
+const CDURATION=Math.max(.1,parseFloat(__q.get('duration')||'3')||3);
+function drawSemanticScene(t){return CONTENT&&window.SemanticScene&&SemanticScene.draw(ctx,t,{style:'06-ink-wash.html',T,FONT,visual:CVISUAL,title:CTITLE,keyword:CKEY,line:CLINE,text:CTEXT,labels:CLABELS,duration:CDURATION});}
+
+function __lum(h){const n=parseInt(h.slice(1),16);return 0.2126*((n>>16)&255)/255+0.7152*((n>>8)&255)/255+0.0722*(n&255)/255;}
+const IS_LIGHT=__lum(T.bg)>0.55;
+function shade(hex,amt){const n=parseInt(hex.slice(1),16);const c=function(v){return Math.max(0,Math.min(255,v));};return 'rgb('+c(((n>>16)&255)+amt)+','+c(((n>>8)&255)+amt)+','+c((n&255)+amt)+')';}
+function __rgba(hex,a){const n=parseInt(hex.slice(1),16);return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';}
+const CAPINK=__lum(T.accent)>0.62?'#171512':'#fff';
+const PANEL=IS_LIGHT?shade(T.bg,-14):shade(T.bg,22);
+const PANEL2=IS_LIGHT?shade(T.bg,-30):shade(T.bg,40);
+document.documentElement.style.background=T.bg;document.body.style.background=T.bg;
+/* 06 Ink wash — Canvas 2D, 1D fbm ridges (value noise, seeded), red sun,
+   boat, vertical calligraphy, seal stamp. Ridges are computed once per
+   t-step, not per frame from scratch; ink bloom uses pre-rendered alpha.
+   frame = f(t) only, seeded random. */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd=mulberry32(2026);
+const perm=Array.from({length:256},(_,i)=>i).sort(()=>rnd()-0.5);
+function noise1(x){const xi=Math.floor(x),xf=x-xi;const a=perm[xi&255]/255,b=perm[(xi+1)&255]/255;const u=xf*xf*(3-2*xf);return a+(b-a)*u;}
+function fbm1(x){return noise1(x)*0.6+noise1(x*2.3)*0.28+noise1(x*5.1)*0.12;}
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+window.DURATION=3;const W=1920,H=1080;
+function capsule(t){if(CONTENT)return;ctx.save();ctx.fillStyle=T.accent;ctx.beginPath();ctx.roundRect(56,52,330,54,27);ctx.fill();ctx.fillStyle=CAPINK;ctx.font='700 28px "+FONT+",sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('06 水墨国风 · 山水',76,80);ctx.restore();}
+function draw(t){
+  if(drawSemanticScene(t))return;
+  ctx.fillStyle=T.bg;ctx.fillRect(0,0,W,H);
+  // vignette
+  const vg=ctx.createRadialGradient(960,540,300,960,540,1100);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(60,50,35,0.18)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+  // red sun + reflection
+  ctx.fillStyle=T.accent;ctx.beginPath();ctx.arc(1350,340,92,0,6.283);ctx.fill();
+  ctx.fillStyle=__rgba(T.accent,0.25);ctx.fillRect(1320,720,60,180);
+  // three fbm ridges, far pale -> near dark
+  const layers=[{base:520,amp:110,col:__rgba(T.ink,0.45)},{base:640,amp:150,col:__rgba(T.ink,0.65)},{base:780,amp:190,col:__rgba(T.ink,0.92)}];
+  layers.forEach((L,li)=>{
+    ctx.beginPath();ctx.moveTo(0,H);
+    for(let x=0;x<=W;x+=12){const y=L.base - fbm1(x/420+li*3.7)*L.amp - Math.sin(x/300+li)*18;ctx.lineTo(x,y);}
+    ctx.lineTo(W,H);ctx.closePath();
+    const gr=ctx.createLinearGradient(0,L.base-L.amp,0,H);gr.addColorStop(0,L.col);gr.addColorStop(1,__rgba(T.bg,0.15));ctx.fillStyle=gr;ctx.fill();
+  });
+  // drifting mist bands
+  ctx.fillStyle=__rgba(T.ink,0.15);
+  for(let i=0;i<3;i++){const mx=((t*22+i*420)%2200)-140;ctx.fillRect(mx,560+i*70,520,26);}
+  // boat + fisherman, 3-5 strokes
+  const bx=880+Math.sin(t*0.5)*12, by=860;
+  ctx.strokeStyle=T.ink;ctx.lineWidth=6;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(bx-70,by);ctx.quadraticCurveTo(bx,by+26,bx+70,by);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+8,by-58);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bx+8,by-58);ctx.lineTo(bx+42,by-10);ctx.stroke();
+  // birds
+  ctx.lineWidth=4;for(let i=0;i<3;i++){const px=420+i*70+Math.sin(t+i)*10, py=260+i*34;ctx.beginPath();ctx.moveTo(px-22,py);ctx.quadraticCurveTo(px,py-16,px,py);ctx.quadraticCurveTo(px,py-16,px+22,py);ctx.stroke();}
+  // vertical calligraphy, fading in per beat
+  ctx.fillStyle=T.ink;ctx.font='64px "Ma Shan Zheng","Kaiti SC",serif';ctx.textAlign='center';
+  const chars=CONTENT?Array.from((CKEY||CTITLE||'本段内容').replace(/\s/g,'')).slice(0,4):['山','水','之','间'];
+  chars.forEach((ch,i)=>{const p=Math.max(0,Math.min(1,(t-0.4-i*0.4)/0.4));ctx.globalAlpha=p;ctx.fillText(ch,1740,300+i*92);});
+  ctx.globalAlpha=1;ctx.fillStyle=T.ink;ctx.font='28px "Kaiti SC",serif';ctx.fillText(CONTENT?clabel(0,'问题'):'行到水穷处',1740,720);ctx.fillText(CONTENT?clabel(1,'方法'):'坐看云起时',1740,760);
+  // seal stamp, 0.1s slam at the end
+  const sp=Math.max(0,Math.min(1,(t-2.6)/0.1));const sc=1.3-0.3*sp;
+  ctx.save();ctx.translate(320,300);ctx.scale(sc,sc);ctx.globalAlpha=sp;ctx.fillStyle=T.accent;ctx.fillRect(-52,-52,104,104);ctx.fillStyle=CAPINK;ctx.font='700 56px "Kaiti SC",serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(CONTENT?Array.from(CKEY||CTITLE||'核心').slice(0,2).join(''):'代码',0,4);ctx.restore();
+  capsule(t);
+  if(!CONTENT){ctx.save();ctx.fillStyle=T.ink;ctx.font='700 30px monospace';ctx.textAlign='right';ctx.fillText((3-t).toFixed(1)+'s',1864,1020);ctx.restore();}
+}
+window.renderFrame=draw;
+if(document.fonts&&document.fonts.ready){document.fonts.ready.then(()=>{window.__ready=true;draw(0);});}else{window.__ready=true;}
+draw(0);
+</script></body></html>

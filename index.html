@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local Video Studio — 本地视频工作室</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d97757'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='sans-serif' font-size='28' font-weight='900' fill='%2317100d'%3EAV%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="mark">AV</div>
+    <div>
+      <h1>Local Video Studio</h1>
+      <p>在你电脑上逐帧画出来，不用等 AI 生成视频；Gemini 只帮忙排每场画什么（分镜）</p>
+    </div>
+  </div>
+  <nav class="top-nav" aria-label="全局导航">
+    <button id="globalHomeBtn" type="button" class="top-nav-btn active">🏠 主页</button>
+    <div class="recent-wrap" id="recentWrap">
+      <button id="recentProjectsBtn" type="button" class="top-nav-btn" aria-haspopup="true" aria-expanded="false" title="最近打开 / 改过的项目，点一下直接打开">🕘 最近项目 ▾</button>
+      <div class="recent-menu" id="recentMenu" hidden role="menu" aria-label="最近项目">
+        <div class="recent-menu-head">最近项目</div>
+        <div id="recentList"></div>
+      </div>
+    </div>
+  </nav>
+  <div class="top-meta">
+    <span>1920×1080 · 30fps</span>
+    <button id="globalModelSettingsBtn" type="button" class="model-settings-btn" title="全局模型设置：分镜用哪个模型、Key 在哪填">⚙ 模型设置</button>
+  </div>
+</header>
+
+<div id="routeToast" class="route-toast" hidden role="status"></div>
+
+<div class="project-bar">
+  <button id="projectHomeBtn" type="button">返回主页</button>
+  <span id="projectNameText" class="project-name">项目</span>
+  <button id="newProjectBtn" type="button">＋ 新建项目</button>
+  <span id="projectPath" class="hint"></span>
+</div>
+
+<div class="project-mode-bar" id="projectModeBar" aria-label="本项目模式">
+  <span class="project-mode-label">本项目模式：</span>
+  <div class="mode-switch" role="tablist" aria-label="模式">
+    <button id="modeShowcase" class="mode active" data-mode="showcase">展示片模式</button>
+    <button id="modeNarration" class="mode" data-mode="narration">口播模式 · 按句走</button>
+  </div>
+  <span class="hint project-mode-hint" id="projectModeHint">展示片：按段落出风格画面，适合做讲解片。</span>
+</div>
+
+<div id="stepBar" class="step-bar" aria-label="当前进度">
+  <span class="step" data-step="1"><i>1</i>建项目</span>
+  <span class="step-sep">→</span>
+  <span class="step" data-step="2"><i>2</i>写脚本</span>
+  <span class="step-sep">→</span>
+  <span class="step" data-step="3"><i>3</i>点生成，出片</span>
+  <span id="stepBarText" class="step-bar-text"></span>
+</div>
+
+<section class="panel final-film" id="finalFilmCard" aria-label="成片">
+  <div class="panel-head"><h3>🎬 成片</h3><span id="finalFilmMeta"></span></div>
+  <div id="finalFilmBody"><p class="assets-empty">还没有成片，点下面「一键生成」或右侧渲染面板里的「渲整片」，渲完的整片直接出现在这里。</p></div>
+  <div class="btn-row" id="finalFilmActions" hidden>
+    <a id="finalFilmDownload" class="btn-link primary" href="#" download>⬇ 下载成片</a>
+    <a id="finalFilmOpen" class="btn-link" href="#" target="_blank" rel="noopener">在新标签页打开 ↗</a>
+    <button id="finalFilmGoRender" type="button">去渲染面板 →</button>
+  </div>
+</section>
+
+<details class="howto" id="howtoGuide">
+  <summary>怎么用？点开看 4 步：写脚本 → 生成分镜 → 调分段 → 调参数</summary>
+  <ol class="howto-steps">
+    <li><b>① 写脚本</b><span>在上方“② 写脚本”大框里粘文本：一段话就是一个画面，空一行换下一段。改完自动保存。</span></li>
+    <li><b>② 生成分镜</b><span>点左下“让大模型排分镜”，再在“分镜表”里逐场改：换风格、换布局、改标题和节点、改节点出现秒。改完点“保存我改的分镜表”，渲染按这一版走。</span></li>
+    <li><b>③ 调分段</b><span>口播模式在“分段配置”表里改每段的开始和时长；展示片在右侧“渲染”签页里改“文本每段风格时长”和“文本用几段”。</span></li>
+    <li><b>④ 调下方参数</b><span>右侧“设计”换主题和字体；“配乐”改速度、调性、风格；左下“可选部件”勾开场、大字卡、回顾、闪切、结尾。都改完再点“一键生成”。</span></li>
+  </ol>
+</details>
+
+<section id="scriptHero" class="script-hero" aria-label="写脚本">
+  <div class="script-hero-head">
+    <div>
+      <h2>② 写脚本 <span class="script-hero-sub">一段话就是一个画面，空一行换下一段</span></h2>
+      <p class="hint">先把要讲的话粘进来，再点“一键生成”。脚本会自动存到这个项目里。</p>
+    </div>
+    <span id="scriptHeroCount" class="chip">0 字</span>
+  </div>
+  <div class="script-gen narration-only" id="scriptGenPanel">
+    <div class="script-gen-row">
+      <input id="scriptGenTopic" type="text" placeholder="想讲什么主题？比如：748B 模型塞进一张 4090，到底是真是假" aria-label="脚本主题">
+      <label class="script-gen-count">分镜 <input id="scriptGenScenes" type="number" min="1" max="20" placeholder="自动" aria-label="分镜场数"> 场</label>
+      <button id="scriptGenBtn" type="button" class="primary">让大模型写脚本</button>
+    </div>
+    <div id="scriptGenStatus" class="script-gen-status" hidden></div>
+  </div>
+  <div class="one-click narration-only" id="oneClickPanel">
+    <div class="one-click-head">
+      <h3>一句话生成</h3>
+      <span class="hint">只说一句主题，剩下的按勾选自动跑完：写脚本 → 排分镜 → 配音 → 出片</span>
+    </div>
+    <div class="one-click-row">
+      <input id="oneClickTopic" type="text" placeholder="一句话主题，比如：748B 模型塞进一张 4090，到底是真是假" aria-label="一句话主题">
+      <label class="script-gen-count">分镜 <input id="oneClickScenes" type="number" min="1" max="20" placeholder="自动" aria-label="分镜场数"> 场</label>
+    </div>
+    <div class="one-click-steps" role="group" aria-label="要做的步骤">
+      <label><input type="checkbox" id="oneClickStepScript" checked> 写脚本</label>
+      <label><input type="checkbox" id="oneClickStepPlan" checked> 排分镜</label>
+      <label><input type="checkbox" id="oneClickStepDub" checked> 配音</label>
+      <label><input type="checkbox" id="oneClickStepFilm" checked> 生成视频</label>
+      <span class="one-click-dub-kind" id="oneClickDubKindWrap">
+        <label><input type="radio" name="oneClickDubKind" value="draft" checked> 试听配音（免费）</label>
+        <label><input type="radio" name="oneClickDubKind" value="publish"> 正式配音（付费，开始前会再确认）</label>
+      </span>
+    </div>
+    <p class="hint">配音用本项目音色（默认 18 技术教程男声）和全局 Fish Key；分镜用全局「模型设置」里的分镜模型。不勾配音就用项目里已有的配音，没有就无声出片；只勾写脚本、排分镜也可以，跑完自己再改。</p>
+    <div class="btn-row">
+      <button id="oneClickBtn" type="button" class="primary primary-lg">一句话生成</button>
+    </div>
+    <div class="one-click-progress" id="oneClickProgress" hidden>
+      <div class="one-click-progress-line"><b id="oneClickStepText">正在准备…</b><span id="oneClickElapsed">已耗时 0s</span></div>
+      <div class="job-progress one-click-bar"><div class="job-progress-fill" id="oneClickFill"></div></div>
+      <p class="hint" id="oneClickSubText"></p>
+    </div>
+    <div id="oneClickStatus" class="script-gen-status" hidden></div>
+  </div>
+  <textarea id="narration" rows="7" spellcheck="false" placeholder="把文本粘进来：一段话一个画面，空一行就是下一段。展示片会按段落生成大字卡和风格画面；口播模式按字数或录音对时。"># 一段话一个画面，空一行就是下一段。
+
+大模型经常一本正经地胡说八道，其实给它配一本外挂知识库就能解决。
+
+纯大模型就像闭卷考试，而 RAG 则是让它带着你的资料去开卷作答。</textarea>
+  <p class="hint script-gen-hint narration-only">只在口播模式出现。按你填的主题和场数写脚本，每段对应一场；写完直接填进下面的脚本框并自动分段，逐句改就行。调的是全局「模型设置」里配好的分镜模型（Gemini Key / Google ADC / OpenAI 兼容接口）。</p>
+  <div class="btn-row script-hero-actions">
+    <button id="fillSampleScriptBtn" type="button">一键填入示例脚本</button>
+    <button id="heroGenerateBtn" type="button" class="primary primary-lg">一键生成 →</button>
+  </div>
+  <p class="hint" id="scriptHeroHint">展示片模式：生成整段展示片；口播模式：按脚本自动分段并一键生成口播片。</p>
+  <div class="stepwise-entry" id="stepwiseEntry">
+    <p><b>一键生成和分步有什么区别？</b>一键生成是按当前脚本、分镜表和参数直接出整片，适合已经调好的片子；分步是先把每一步调好再生成，适合第一次做、或者想逐场抠：</p>
+    <ol>
+      <li>① <b>分镜表</b>：每场画什么、什么风格、节点几点出现；</li>
+      <li>② <b>分段</b>：口播模式改每段的开始和时长，展示片改每段风格时长和用几段；</li>
+      <li>③ <b>参数</b>：主题、字体、配乐、可选部件（开场 / 大字卡 / 回顾 / 闪切 / 结尾）。</li>
+    </ol>
+    <p>三步都改完，再点上面「一键生成」。生成完还能接着微调：改了哪场就只重渲那场，不用整片重来。</p>
+    <div class="btn-row">
+      <button id="stepwiseScenesBtn" type="button">① 去调分镜表</button>
+      <button id="stepwiseSegsBtn" type="button">② 去调分段</button>
+      <button id="stepwiseParamsBtn" type="button">③ 去调参数</button>
+    </div>
+  </div>
+</section>
+
+<div id="projectHome" class="project-home" hidden>
+  <section class="demo-card" aria-label="演示视频">
+    <video controls preload="metadata" poster="" src="assets/demo-61s.mp4"></video>
+    <div class="demo-text">
+      <h2>先看一个成品</h2>
+      <p class="demo-badge">官方示例 · 不是你的成片</p>
+      <p>这是官方示例效果，展示工具能出什么样的片子：画面和配乐全是本地代码一帧一帧画出来的，没有调用任何视频生成模型。你自己的成片不在这里——打开任意项目，项目页最上面有一块「🎬 成片」，渲完的整片都在那儿。</p>
+      <button id="demoTryBtn" type="button" class="primary primary-lg">新建项目自己试试</button>
+    </div>
+  </section>
+  <section class="guide-card" aria-label="三步上手">
+    <h2>三步出片</h2>
+    <p class="hint">第一次用？不用先看说明书，按这个顺序走就行。</p>
+    <ol class="guide-steps">
+      <li><b>① 建项目</b><span>一个项目就是一期视频，脚本、静帧、成片都存在它的文件夹里。</span></li>
+      <li><b>② 写脚本</b><span>把要讲的话粘进来：一段话就是一个画面，空一行换下一段。</span></li>
+      <li><b>③ 点生成</b><span>点一下“一键生成”，等它在你电脑上逐帧画完。</span></li>
+    </ol>
+  </section>
+  <h2>我的项目</h2>
+  <p class="hint">一个项目 = 一期视频：脚本、静帧（单张画面图）、成片都存在这个项目的文件夹里，打开就能接着做。</p>
+  <div class="project-create" id="projectCreateRow">
+    <input id="newProjectName" placeholder="项目名字（不填就用时间戳）">
+    <button id="createProjectBtn" type="button" class="primary primary-lg">新建项目</button>
+  </div>
+  <div id="emptyState" class="empty-hero" hidden>
+    <button id="emptyCreateBtn" type="button" class="primary primary-lg">＋ 新建我的第一个项目</button>
+    <button id="sampleProjectBtn" type="button">看看示例项目</button>
+    <p class="hint">示例项目里已经放好了一段讲 RAG 的文字，打开就能点生成，不用自己先写。</p>
+  </div>
+  <div id="projectList" class="project-list"></div>
+</div>
+
+<main class="layout">
+  <section class="preview-col">
+    <div class="preview-head">
+      <h2 id="previewTitle">01 · 扁平科普 — 为什么会有四季？</h2>
+      <span class="chip" id="previewChip">t = 0.00s / 3.00s</span>
+    </div>
+    <div class="stage" id="stage">
+      <div class="stage-view" id="stageView"><iframe id="stageFrame" title="风格预览" src="styles/01-flat-science.html?theme=coral-noir"></iframe></div>
+      <div class="stage-bar">
+        <input id="scrub" type="range" min="0" max="3" step="0.033" value="0" aria-label="时间轴">
+        <button id="playBtn" type="button">▶ 预览</button>
+        <button id="stillBtn" type="button">出 5 张静帧</button>
+      </div>
+      <p class="stage-note" id="stageNote">这里是实时预览：拖动时间轴，就能看到每一帧画面，和最后渲染用的是同一套画法。</p>
+    </div>
+
+    <div class="panel timeline-panel">
+      <div class="panel-head"><h3>时间线</h3><span id="timelineTotal">本段 4.00s · 120 帧</span>
+        <span class="tl-toggle" id="tlToggle"><button type="button" data-tl="segment" class="tl-btn active">本段</button><button type="button" data-tl="film" class="tl-btn">整片</button></span></div>
+      <div class="timeline" id="timeline"></div>
+      <div class="timeline-legend" id="timelineLegend"></div>
+      <p class="hint" id="timelineHint">整片 = 段数 × (1 秒卡 + 每段秒数）。</p>
+    </div>
+
+    <div class="panel assets-panel" id="assetsPanel">
+      <div class="panel-head"><h3>项目资产</h3><span id="assetsSummary"></span></div>
+      <div class="asset-filters" role="group" aria-label="资产筛选">
+        <button class="filter-btn active" data-filter="all" type="button">全部</button>
+        <button class="filter-btn" data-filter="video" type="button">视频</button>
+        <button class="filter-btn" data-filter="image" type="button">图片</button>
+        <button class="filter-btn" data-filter="audio" type="button">音频</button>
+        <button class="filter-btn" data-filter="other" type="button">其他</button>
+      </div>
+      <div class="assets-grid" id="assetsGrid"></div>
+      <p class="hint">渲出来的东西都会出现在这里，按项目分开存。静帧点开看原图，成片点播放直接看；整片成品在页面最上面的「🎬 成片」卡片里。</p>
+    </div>
+
+    <div class="panel narr-panel" id="narrPanel">
+      <div class="panel-head"><h3 id="scriptPanelTitle">分段与分镜</h3><span id="scriptPanelHint">按脚本拆出来的画面和分镜表</span></div>
+      <p class="hint">脚本已移到页面顶部的“② 写脚本”大输入框，改完自动保存；这里只显示按脚本拆出来的画面和分镜表。</p>
+      <div class="shot-list" id="shotList"></div>
+      <div class="scenes-editor" id="scenesEditor">
+        <div class="panel-head"><h3>分镜表</h3><span>scenes.json：每场画什么的清单，整期一个文件</span></div>
+        <div class="scenes-running" id="scenesRunning" hidden>
+          <div class="scenes-running-spin" aria-hidden="true"></div>
+          <div class="scenes-running-body">
+            <div class="scenes-running-line"><b id="scenesRunningText">正在排分镜，请稍候…</b><span id="scenesRunningElapsed">已耗时 0s</span></div>
+            <div class="scenes-running-bar"><div id="scenesRunningFill"></div></div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="genScenesBtn" type="button" class="primary">让大模型排分镜</button>
+          <button id="genScenesLocalBtn" type="button">本地规则排分镜</button>
+          <button id="applyScenesBtn" type="button">保存我改的分镜表</button>
+        </div>
+        <p class="hint">“让大模型排分镜”调外部模型，“本地规则排分镜”不调模型、按本机规则排；模型调不通时会直接报错，不会悄悄换成本地规则。</p>
+        <div class="planner-error" id="plannerErrorBox" hidden>
+          <b>分镜模型没调通，这次没生成：</b>
+          <p id="plannerErrorText"></p>
+          <ol id="plannerErrorSteps"></ol>
+          <div class="btn-row">
+            <button id="plannerErrorRetryBtn" type="button" class="primary">重新选择并重试</button>
+            <button id="plannerErrorSettingsBtn" type="button">去设置里检查</button>
+          </div>
+        </div>
+        <details class="more-actions">
+          <summary>更多操作</summary>
+          <div class="btn-row"><button id="formatScenesBtn" type="button">整理格式（把分镜表排整齐）</button></div>
+        </details>
+        <p class="hint" id="scenesStatus">还没排分镜。点“让大模型排分镜”，它会按你的文本/口播定好每一场画什么，存到项目文件夹的分镜表（scenes.json）里。</p>
+        <p class="hint">每场卡片这样改：开始/结束改这场占几秒；风格换画面画法；布局换节点排布（流程、对比、中心、时间线等）；标题和关键词改画面上的字；节点每行写“标签 | 说明 | 出现秒 | 图标 | 数值”，出现秒就是这个节点在第几秒冒出来。改完点“保存我改的分镜表”。</p>
+        <div id="sceneCards" class="scene-cards"></div>
+        <label class="scenes-json-label">scenes.json 原文（可直接改，改完点“应用 JSON 修改”）
+          <textarea id="scenesJson" rows="12" spellcheck="false" placeholder="{&quot;scenes&quot;: []}"></textarea>
+        </label>
+      </div>
+      <div id="showcaseTextControls" class="showcase-text-controls">
+        <div class="source-switch" role="group" aria-label="展示片来源">
+          <button type="button" data-showcase-source="text" class="active">按文本生成</button>
+          <button type="button" data-showcase-source="template">固定模板</button>
+        </div>
+        <div class="film-parts" id="filmParts">
+          <span>可选部件（默认都不加）：</span>
+          <label><input type="checkbox" data-part="opening"> 开场 8s</label>
+          <label><input type="checkbox" data-part="card"> 每段大字卡 1s</label>
+          <label><input type="checkbox" data-part="review"> 回顾卡</label>
+          <label><input type="checkbox" data-part="flash"> 闪切 2s</label>
+          <label><input type="checkbox" data-part="ending"> 结尾 6s</label>
+          <label><input type="checkbox" data-part="impact"> 卡点冲击（音乐重拍时画面震一下）</label>
+        </div>
+        <p class="hint">开场、大字卡、回顾、闪切、结尾都是可选部件，勾上才加进成片；不勾就只出每段的风格画面。</p>
+        <div class="btn-row">
+          <button id="renderTextFilmBtn" type="button" class="primary primary-lg">一键生成展示片</button>
+        </div>
+        <p class="hint" id="showcaseTextStatus"></p>
+      </div>
+      <div class="rerender-panel" id="rerenderPanel" hidden>
+        <div class="panel-head"><h3>生成后微调</h3><span>上次一键生成后可改</span></div>
+        <p class="hint" id="rerenderHint"></p>
+        <div class="btn-row">
+          <button id="rerenderChangedBtn" type="button" class="primary">只重渲改过的那场</button>
+          <button id="rerenderAllBtn" type="button">全部重渲</button>
+        </div>
+        <p class="hint">只重渲改过的那场：只重新画你改过的那几场，覆盖同名分段文件，其余场不动；全部重渲：整片从头画一遍再拼接。单场重渲完，整片还是旧的拼接，要看新整片就点「全部重渲」。</p>
+      </div>
+      <div class="dub-section narration-only" id="dubSection">
+        <div class="panel-head"><h3>配音</h3><span id="dubSourceState">Fish Audio 生成</span></div>
+        <p class="hint">口播从哪里来，二选一，存在本项目里，换项目可以换：自己录音就选本地上传，AI 配音就选 Fish 生成。</p>
+        <div class="dub-source" role="radiogroup" aria-label="配音来源">
+          <label class="dub-option"><input type="radio" name="dubSource" value="local"> <b>本地上传录音</b><span class="hint-inline">自己录的，上传 mp3 / wav / m4a</span></label>
+          <label class="dub-option"><input type="radio" name="dubSource" value="fish" checked> <b>Fish Audio 生成</b><span class="hint-inline">AI 配音，试听免费、正式付费</span></label>
+        </div>
+      <div class="narr-upload" id="localDubBlock" hidden>
+        <label>录音 <input id="audioFile" type="file" accept="audio/*"></label>
+        <button id="uploadAudioBtn" type="button">上传录音</button>
+        <button id="analyzeBtn" type="button">按静音自动分段</button>
+        <span id="audioStatus" class="hint"></span>
+        <p class="hint">本地录音没有逐字时间戳：上传后按静音切出说话段，写成时间戳当主时钟用，对齐分段按说话段走。想拿逐字时间戳，改选 Fish 生成。</p>
+        <div id="localResult" hidden>
+          <audio id="localAudioPlayer" controls preload="metadata"></audio>
+          <p class="hint" id="localTsInfo"></p>
+          <div class="btn-row"><button id="localAlignBtn" type="button" class="primary">按时间戳对齐分段</button></div>
+        </div>
+      </div>
+      <div class="fish-panel" id="fishPanel">
+        <div class="panel-head"><h3>配音 · Fish Audio</h3><span id="fishConfigState">未配置</span></div>
+        <p class="hint">用当前脚本生成 AI 配音：试听走免费模型，正式配音走付费模型。生成后得到逐字时间戳，它就是口播的主时钟——点“按时间戳对齐分段”，每段时长按配音实际时长更新，画面跟着声音走；配音自动设为本项目录音，生成口播片时就混进去。</p>
+        <p class="warn">注意：默认音色是用户上传的「18 技术教程男声」，来源和授权还没核实，正式发布前请自己确认能不能商用；付费模型也解决不了音色授权问题。</p>
+        <p class="hint" id="fishKeyState">还没加载配置… <button id="fishKeySettingsBtn" type="button">去模型设置配 Key →</button></p>
+        <label class="fish-field">音色 reference_id <span class="hint-inline">只跟本项目走，存在项目 project.json 里；换项目就换音色</span>
+          <input id="fishVoiceId" type="text" spellcheck="false" placeholder="2384964f6e6e4ea2a23b6c66a285c15f">
+        </label>
+        <p class="hint" id="fishVoiceState"></p>
+        <div class="btn-row">
+          <button id="saveFishVoiceBtn" type="button">保存本项目音色</button>
+          <button id="fishDraftBtn" type="button" class="primary">试听配音（免费）</button>
+          <button id="fishPublishBtn" type="button">正式配音（付费，会扣费）</button>
+        </div>
+        <p class="hint" id="fishStatus"></p>
+        <div id="fishResult" hidden>
+          <audio id="fishAudioPlayer" controls preload="metadata"></audio>
+          <p class="hint" id="fishResultText"></p>
+          <div class="btn-row"><button id="fishAlignBtn" type="button" class="primary">按时间戳对齐分段</button></div>
+          <p class="hint">对齐后：分段表每段时长按配音总时长等比更新，开始时间顺延重排；配音自动设为本项目的录音，点“一键生成口播片”就混进去。</p>
+        </div>
+      </div>
+      </div>
+      <div class="seg-table-wrap narration-only">
+        <div class="panel-head"><h3>分段配置</h3><span>每段 = 一句口播 · 一个风格 · 一段时长</span></div>
+        <table class="seg-table">
+          <thead><tr><th>口播文字</th><th>风格</th><th>开始 (s)</th><th>时长 (s)</th><th></th></tr></thead>
+          <tbody id="segBody"></tbody>
+        </table>
+        <div class="btn-row">
+          <button id="genSegBtn" type="button">按脚本自动分段</button>
+          <button id="addSegBtn" type="button">加一段</button>
+          <button id="saveSegBtn" type="button">保存分段</button>
+          <button id="renderNarrBtn" type="button" class="primary primary-lg">一键生成口播片</button>
+        </div>
+        <p class="hint">分段配置和录音都存在项目里，只在本机处理。口播正文会叠加到画面下方。分段表这样改：点一行改文字和风格，开始改这段从第几秒播，时长改它播几秒；改完点“保存分段”。</p>
+      </div>
+      <p class="hint narration-only">切分规则：有录音按静音切句；没录音按字数估时长，每段最短 0.8 秒。</p>
+    </div>
+  </section>
+
+  <aside class="side-col">
+    <div class="side-tabs" role="tablist">
+      <button class="tab active" data-side-tab="design" type="button">设计</button>
+      <button class="tab" data-side-tab="music" type="button">配乐</button>
+      <button class="tab" data-side-tab="render" type="button">渲染</button>
+    </div>
+    <details class="side-more">
+      <summary>更多</summary>
+      <div class="side-more-btns">
+        <button class="tab" data-side-tab="qa" type="button">质检</button>
+      </div>
+    </details>
+    <div class="side-panes">
+    <div class="side-pane" data-pane="design">
+    <section class="panel">
+      <div class="panel-head"><h3>主题</h3><span id="themeName">珊瑚暗夜 · coral-noir</span></div>
+      <details class="theme-picker" id="themePicker">
+        <summary><span class="theme-current"><span class="sw" id="themeCurrentSw"></span><span id="themeCurrentName">珊瑚暗夜 · coral-noir</span></span><span class="theme-toggle">换主题 ▾</span></summary>
+        <div class="theme-grid" id="themeGrid"></div>
+      </details>
+      <p class="hint">主题改整片的底色、材质和字色，点“换主题”展开 10 种挑一个；字体只换大字卡和风格页的中文。改完当前项目都跟着换，渲染时就用这一套。</p>
+      <label class="font-row">字体 <select id="fontSelect">
+        <option value="default">默认 · 苹方</option>
+        <option value="song">宋体</option>
+        <option value="kai">楷体</option>
+        <option value="yuan">圆体</option>
+        <option value="heiti">黑体</option>
+        <option value="libian">隶书</option>
+        <option value="lantinghei">兰亭黑</option>
+        <option value="baoli">宝莉</option>
+        <option value="wawati">娃娃体</option>
+        <option value="xingkai">行楷</option>
+        <option value="weibe">魏碑</option>
+      </select></label>
+      <p class="hint">字体跟项目走，存在 project.json 里。大字卡和风格页的中文都换；倒计时那种等宽数字、以及水墨风特意用的楷体字不动。固定模板的每段时长和段数是全局的，存在浏览器本地；文本展示片的每段时长和最多段数在渲染面板里单独调，存在项目里。</p>
+      <p class="hint">主题是数据，不是换三个颜色。背景材质、HUD、胶囊、倒计时都跟主题走；风格段默认保留自有色板，每段最多换 2 个颜色。</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h3>11 种风格</h3><span>每段 3 秒 / 6 拍</span></div>
+      <div class="style-grid" id="styleGrid"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h3>大字卡</h3><a href="big-card.html" target="_blank" rel="noopener">单独打开 →</a></div>
+      <div class="card-form">
+        <label>第一行<input id="cardLine" value="想做"></label>
+        <label>关键词<input id="cardKeyword" value="产品发布会"></label>
+        <label>版式
+          <select id="cardLayout">
+            <option value="A">A · 强调色底黑字</option>
+            <option value="B">B · 米纸底黑字</option>
+            <option value="C">C · 深底居中白字</option>
+            <option value="D">D · 深底左对齐白字</option>
+          </select>
+        </label>
+        <label>编号<input id="cardIndex" value="03" inputmode="numeric"></label>
+      </div>
+      <div class="bigcard-preview"><iframe id="cardFrame" title="大字卡预览" src="big-card.html?layout=C&line=%E6%83%B3%E5%81%9A&keyword=%E4%BA%A7%E5%93%81%E5%8F%91%E5%B8%83%E4%BC%9A&index=03&t=0.8"></iframe></div>
+      <div class="btn-row"><button id="cardPlayBtn" type="button">▶ 播放大字卡（1 秒）</button></div>
+      <p class="hint">大字卡就是整片里每段前面那张 1 秒标题卡：第 1 拍出第一行，第 2 拍出关键词，slam：scale 1.7→1，blur 16→0px，0.11s。预览默认停在 t=0.8 秒（两行都已出完）；t=0 时字还没进来，所以单独打开 big-card.html 会看到一张空卡，点一下画面就能播一遍。卡片时音乐降到 6%。这里改的是当前这段的卡，点「出本段成片」时就用它；整片里每段的卡用各段自己的标题。</p>
+    </section>
+
+    </div>
+    <div class="side-pane" data-pane="music" hidden>
+    <section class="panel collapsed">
+      <div class="panel-head"><h3 id="musicHead">配乐 · 120 BPM</h3><span id="musicKeyLabel">A 小调</span></div>
+      <div class="music-controls">
+        <label>速度 <span class="music-val" id="musicBpmVal">120 BPM</span>
+          <input type="range" id="musicBpm" min="80" max="140" step="1" value="120">
+        </label>
+        <label>调性
+          <select id="musicKey">
+            <option value="Am" selected>A 小调</option>
+            <option value="C">C 大调</option>
+            <option value="Dm">D 小调</option>
+            <option value="Em">E 小调</option>
+            <option value="G">G 大调</option>
+            <option value="F">F 大调</option>
+          </select>
+        </label>
+        <label>风格
+          <select id="musicMood">
+            <option value="light" selected>轻快</option>
+            <option value="steady">沉稳</option>
+            <option value="energetic">激昂</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint">改完自动存到当前项目，渲染成片时就用这套配乐；总长还是按段落时长动态对齐，速度只改快慢，不改总长。速度滑杆改每分钟几拍（越快越赶）；调性改曲子是大调还是小调；风格改轻快、沉稳还是激昂。</p>
+      <div class="chords" id="chordList"></div>
+      <label class="toggle"><input type="checkbox" id="fullMusic" checked> 完整编曲（15+ 乐器 · 和声 · 侧链 · 混响）</label>
+      <label class="toggle"><input type="checkbox" id="drumOnly"> 只用鼓点底音（kick / snare / hat / sub boom）</label>
+      <label class="toggle"><input type="checkbox" id="duckCards" checked> 大字卡时音乐降到 6%，下一段第一帧给重击</label>
+      <label class="toggle"><input type="checkbox" id="playWithMusic" checked> 预览播放时同步放配乐</label>
+      <div class="btn-row"><button id="musicBtn" type="button" class="primary">▶ 试听配乐</button></div>
+      <p class="hint">试听是浏览器 Web Audio 现场合成的鼓 + 贝斯 + 和声垫，按上面选的速度和调性走，点一下就有声，不用等渲染。正式成片的配乐还是 Python synth_audio.py 出 wav 再混音。</p>
+      <p class="hint">编排：pad + 打字声 → 4.55s sub boom → 5.5s 起 8 分音 hats → 6.5–7.95s 军鼓滚奏 → 7.45s 反向镲。混音：侧链 55%，2.2s 卷积混响，tanh 软削波，峰值 -0.6 dBFS。</p>
+    </section>
+
+    </div>
+    <div class="side-pane" data-pane="render" hidden>
+    <section class="panel">
+      <div class="panel-head"><h3>渲染</h3><span>本地 · Playwright + FFmpeg</span></div>
+      <div class="render-row">
+        <label>画幅
+          <select id="aspect"><option value="16:9">16:9 · 1920×1080</option><option value="9:16">9:16 · 1080×1920</option></select>
+        </label>
+        <label>帧率<select id="fps"><option>30</option><option>60</option></select></label>
+      </div>
+      <div class="render-row" id="textDurationRow">
+        <label>文本每段风格时长
+          <select id="textSegLen"><option value="0" selected>自动按字数</option><option value="3">统一 3 秒</option><option value="3.5">统一 3.5 秒</option><option value="4">统一 4 秒</option><option value="4.5">统一 4.5 秒</option><option value="5">统一 5 秒</option><option value="5.5">统一 5.5 秒</option><option value="6">统一 6 秒</option></select>
+        </label>
+        <label>文本用几段（0 = 全部）<input id="textMaxRounds" type="number" min="0" max="60" value="0" style="width:64px"></label>
+      </div>
+      <div class="render-row" id="templateDurationRow" hidden>
+        <label>固定模板每段时长
+          <select id="segLen"><option value="2">2 秒</option><option value="3" selected>3 秒</option><option value="4">4 秒</option><option value="5">5 秒</option><option value="6">6 秒</option></select>
+        </label>
+        <label>固定模板用几段<input id="segCount" type="number" min="1" max="11" value="11" style="width:64px"></label>
+      </div>
+      <p class="hint" id="filmTotalHint"></p>
+      <p class="hint">时长滑杆这样改：“文本每段风格时长”改每段风格画面播几秒（自动按字数就是字多播得久）；“文本用几段”改只出前几段，0 就是全部。固定模板才用下面那组每段时长和段数。</p>
+      <p class="warn">9:16 模板已重新排版，内容居中、底部有口播字幕条，不是把横版拉高。</p>
+      <div class="btn-row">
+        <button id="runStillsBtn" type="button">先出 5 张静帧看看效果</button>
+        <button id="runRenderBtn" type="button" class="primary">一键渲本段</button>
+        <button id="runSegFilmBtn" type="button">出本段成片</button>
+        <button id="runFilmBtn" type="button">渲整片</button>
+      </div>
+      <p class="hint" id="filmSourceHint">展示片默认按左侧文本生成：每段出带正文的风格画面，开场/大字卡/回顾/闪切/结尾在文本面板勾选才加。文本模式用上面的文本时长和段数；切到固定模板后，才用固定模板自己的段数和每段时长。</p>
+      <div class="job-progress" id="jobProgress" hidden><div class="job-progress-fill" id="jobProgressFill"></div></div>
+      <pre id="jobLog" class="job-log" hidden></pre>
+      <div id="jobResult" class="job-result"></div>
+      <details class="more-actions">
+        <summary>更多操作：首次设置 / 复制终端命令</summary>
+        <div class="btn-row">
+          <button id="setupBtn" type="button">首次设置（装渲染要用的工具，只跑一次）</button>
+          <button id="stillsBtn" type="button">复制“出静帧”命令</button>
+          <button id="renderBtn" type="button">复制“渲染”命令</button>
+        </div>
+        <p class="hint">上面四个按钮都走本地服务，不用切终端：先在终端跑 <code>python3 server.py</code>（占 4600 端口），页面里直接看进度和结果。整片每段都要渲一遍，老 Intel Mac 上得跑一阵子，耐心等进度条。</p>
+      </details>
+    </section>
+    <section class="panel collapsed">
+      <div class="panel-head"><h3>终端命令（备用）</h3><span>服务没起来时用</span></div>
+      <div class="cmd-box">
+        <div class="cmd-head"><span>在你的 Mac 终端里跑</span><button id="copyCmd" type="button">复制命令</button></div>
+        <pre id="cmdText"></pre>
+      </div>
+      <p class="hint">第一次先点「首次设置」装 Playwright 和 Chromium。命令复制到终端粘贴就能跑，效果和上面按钮一样。</p>
+    </section>
+
+    </div>
+    <div class="side-pane" data-pane="qa" hidden>
+    <section class="panel collapsed">
+      <div class="panel-head"><h3>出片前质检</h3><span id="qaScore">0 / 8 通过</span></div>
+      <div class="qa-list" id="qaList"></div>
+    </section>
+    </div>
+
+    </div>
+    </div>
+  </aside>
+</main>
+
+<div class="status-bar" role="status">
+  <span id="serverStatus" class="server-status">本地服务：检查中…</span>
+  <span id="jobStatus" class="job-status"></span>
+  <span id="chipFrames" class="status-specs">120 BPM · A 小调 · — 帧</span>
+  <a class="status-link" href="#" id="statusPlannerLink">模型设置 →</a>
+</div>
+
+<footer class="foot">
+  <p>Local Video Studio · 基于 Moessif/code-video-showcase（MIT）重建，复用 v1 的 Gemini 分镜、silencedetect 音画同步与白板 runtime。渲染全本地，不调用视频 / 图片 / 音乐生成模型。</p>
+  <p>字体：本地 OFL 字体优先，见 README 的 fonts/ 说明；没装字体时用系统字体兜底，不出豆腐块才算过。</p>
+</footer>
+<div class="modal-overlay" id="modelSettingsModal" hidden>
+  <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="modelSettingsTitle">
+    <div class="modal-head"><h3 id="modelSettingsTitle">⚙ 模型设置</h3><button id="closeModelSettingsBtn" type="button" class="modal-close" aria-label="关闭模型设置" title="关闭"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button></div>
+<section class="panel">
+      <p class="hint">全局设置：所有项目共用，不跟项目走。分镜模型只负责读你的文本、定好每场画什么（风格、出现时间），画面仍在你电脑上逐帧画出来。选一种接入方式，保存立即生效。</p>
+      <div class="settings-form">
+        <h4 class="settings-group">一、接入方式</h4>
+        <label class="radio-row"><input type="radio" name="plannerProvider" value="gemini-key"> <b>Gemini API Key</b>（最简单：去 Google AI Studio 领个免费 Key 粘进来）</label>
+        <label class="radio-row"><input type="radio" name="plannerProvider" value="adc"> <b>Google ADC</b>（用你电脑上 gcloud 登录过的 Google 账号，不用填 Key）</label>
+        <label class="radio-row"><input type="radio" name="plannerProvider" value="openai"> <b>OpenAI 兼容接口</b>（OpenAI 官方，或本地 Ollama / LM Studio）</label>
+        <h4 class="settings-group">二、模型与 Key</h4>
+        <div id="geminiKeyFields">
+          <label>Gemini 模型<input id="geminiModel" value="gemini-4-hydrogen"></label>
+          <label>API Key <span class="hint-inline">去 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 拿，免费额度够用</span>
+            <span class="key-row"><input id="geminiApiKey" type="password" autocomplete="off" placeholder="粘贴 Key（只存在本机，不上传）"><button id="toggleGeminiKey" type="button">显示</button></span></label>
+          <p class="hint" id="geminiKeyState"></p>
+        </div>
+        <div id="openaiFields" hidden>
+          <label>模型<input id="openaiModel" placeholder="例如 gpt-4o-mini / 本地模型名"></label>
+          <label>Base URL<input id="openaiBaseUrl" value="https://api.openai.com/v1" placeholder="https://api.openai.com/v1"></label>
+          <label>API Key（本地模型可留空）
+            <span class="key-row"><input id="openaiApiKey" type="password" autocomplete="off" placeholder="粘贴 Key（只存在本机，不上传）"><button id="toggleOpenaiKey" type="button">显示</button></span></label>
+          <p class="hint" id="openaiKeyState"></p>
+        </div>
+        <p class="hint" id="adcHint" hidden>ADC 方式不用填 Key：先在终端跑 <code>gcloud auth application-default login</code>，再点「测试分镜模型连接」。项目 ID 取 GOOGLE_CLOUD_PROJECT 或 ADC 里的 quota project。</p>
+        <h4 class="settings-group">四、Fish Audio 配音 Key（全局）</h4>
+        <div id="fishKeyFields">
+          <label>Fish Audio Key <span class="hint-inline">去 <a href="https://fish.audio/" target="_blank" rel="noopener">fish.audio</a> 拿；本机已登记 Fish 连接时可留空，否则必填</span>
+            <span class="key-row"><input id="fishApiKey" type="password" autocomplete="off" placeholder="粘贴 Fish Key（只存在本机，不上传）"><button id="toggleFishKey" type="button">显示</button></span></label>
+          <p class="hint" id="fishApiKeyState"></p>
+          <p class="hint">只保存在本机 <code>fish-config.json</code>（0600 权限，已进 .gitignore，不进仓库、不打日志）。音色不在这里配：每个项目在口播「配音」面板里单独选音色，存在项目 project.json 里。</p>
+          <p class="hint" id="fishTestStatus"></p>
+        </div>
+        <h4 class="settings-group">五、保存与测试</h4>
+        <div class="btn-row">
+          <button id="savePlannerBtn" type="button" class="primary primary-lg">保存设置</button>
+          <button id="testPlannerBtn" type="button">测试分镜模型连接</button>
+          <button id="testFishBtn" type="button">测试 Fish 配音连接</button>
+        </div>
+        <p class="hint" id="plannerConfigStatus">还没加载配置…</p>
+        <p class="hint">Key 只保存在本机 <code>planner-config.json</code> / <code>fish-config.json</code>（已进 .gitignore，不进仓库、不打日志）。换电脑要重新填。上面「保存设置」会把分镜 Key 和 Fish Key 一起保存。</p>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="modal-overlay" id="plannerConfirmModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="plannerConfirmTitle">
+    <h3 id="plannerConfirmTitle">一键生成：先确认分镜怎么排</h3>
+    <p class="hint" id="plannerConfirmInfo"></p>
+    <p class="hint">调用模型生成：把文本发给上面这个分镜模型，让它排每场画什么（风格、节点、出现时间）；画面仍在你电脑上逐帧画出来。只用本地规则生成：不调任何外部模型，按本机规则排分镜，离线也能用。</p>
+    <p class="warn" id="plannerConfirmWarn" hidden>你已经有一版改过的分镜表：选「调用模型生成」或「只用本地规则生成」会重新排分镜，逐场微调会被覆盖；想保留微调就选「直接用现有分镜生成」。</p>
+    <div class="btn-row modal-actions">
+      <button id="plannerUseModelBtn" type="button" class="primary primary-lg">调用模型生成</button>
+      <button id="plannerUseLocalBtn" type="button">只用本地规则生成</button>
+      <button id="plannerUseExistingBtn" type="button" hidden>直接用现有分镜生成</button>
+      <button id="plannerCancelBtn" type="button">取消</button>
+    </div>
+  </div>
+</div>
+<script src="studio.js"></script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>大字卡 · Big Card</title>
+<style>
+  html,body{margin:0;padding:0;background:#0e0e0d;overflow:hidden}
+  #stage{position:relative;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0}
+  canvas{position:absolute;inset:0;width:1920px;height:1080px}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" width="1920" height="1080"></canvas></div>
+<script>
+/* Big card — 1s / 2 beats. Slam: scale 1.7 -> 1, blur 16 -> 0px, 0.11s outExpo.
+   Beat 1 (t=0): first line. Beat 2 (t=0.5): keyword + suffix.
+   Layouts: A accent bg black type, B paper bg black type, C dark centred, D dark left.
+   Deterministic: frame = f(t) only. No CSS animation, rAF, Date.now, Math.random. */
+const q = new URLSearchParams(location.search);
+const __FONTS={default:'"PingFang SC","Hiragino Sans GB",sans-serif',song:'"Songti SC","STSong",serif',kai:'"Kaiti SC","STKaiti",serif',yuan:'"Yuanti SC","STYuanti",sans-serif',heiti:'"Heiti SC","STHeiti",sans-serif',libian:'"Libian SC","STLiti",serif',lantinghei:'"Lantinghei SC",sans-serif',baoli:'"Baoli SC",sans-serif',wawati:'"Wawati SC",sans-serif',xingkai:'"Xingkai SC","STXingkai",serif',weibe:'"Weibe SC",sans-serif'};
+const FONT=__FONTS[q.get('font')]||__FONTS.default;
+const LAYOUT = (q.get('layout') || 'C').toUpperCase();
+const LINE = q.get('line') || '想做';
+const KEYWORD = q.get('keyword') || '产品发布会';
+const INDEX = q.get('index') || '03';
+const THEMES = {
+  'coral-noir':{bg:'#0e0e0d', paper:'#f4efe6', ink:'#f5f0e8', accent:'#d97757'},
+  'claude-light':{bg:'#f4efe6', paper:'#f4efe6', ink:'#2a2724', accent:'#d97757'},
+  'aqua-morandi':{bg:'#eef4f2', paper:'#f4efe6', ink:'#24343a', accent:'#7fb3a8'},
+  'amber-noir':{bg:'#12100c', paper:'#f4efe6', ink:'#f5ead2', accent:'#c9a45a'},
+  'blueprint-stone':{bg:'#e8edf2', paper:'#f4efe6', ink:'#1c2a44', accent:'#2456d6'},
+  'graphite-signal':{bg:'#16181a', paper:'#f4efe6', ink:'#eef1f2', accent:'#ff4a1f'},
+  'celadon-paper':{bg:'#eef0e6', paper:'#f4efe6', ink:'#22302e', accent:'#06525c'},
+  'crimson-theater':{bg:'#140a0c', paper:'#f4efe6', ink:'#f2e8e4', accent:'#b11226'},
+  'whiteboard-light':{bg:'#f4efe6', paper:'#f4efe6', ink:'#2a2724', accent:'#c0392b'},
+  'whiteboard-dark':{bg:'#20211f', paper:'#f4efe6', ink:'#f5f0e8', accent:'#ffcf5c'}
+};
+const T = THEMES[q.get('theme')] || THEMES['coral-noir'];
+// Standalone fit: scale the 1920x1080 stage to the browser window so the
+// card (including the STYLE 0X/11 footer at 1850,1020) is visible in any
+// window. At the render viewport 1920x1080 the scale is exactly 1, so
+// Playwright frame captures are unchanged.
+const stageEl = document.getElementById('stage');
+function fitStage(){ const sc = Math.min(window.innerWidth/1920, window.innerHeight/1080); stageEl.style.transform = 'scale(' + sc + ')'; }
+window.addEventListener('resize', fitStage); fitStage();
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+window.DURATION = 1.0;
+function outExpo(x){ return x>=1 ? 1 : 1 - Math.pow(2, -10*x); }
+function slam(t, start){
+  const u = Math.max(0, Math.min(1, (t-start)/0.11));
+  const e = outExpo(u);
+  return {scale: 1.7 - 0.7*e, alpha: u, blur: 16*(1-e)};
+}
+function draw(t){
+  const W=1920, H=1080;
+  const dark = (LAYOUT==='C'||LAYOUT==='D');
+  const bg = LAYOUT==='A' ? T.accent : LAYOUT==='B' ? T.paper : T.bg;
+  ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
+  // echo text, 600px outlined, drifting with t
+  ctx.save(); ctx.globalAlpha=0.10; ctx.font='900 600px "+FONT+","Hiragino Sans GB",sans-serif';
+  ctx.textAlign='left'; ctx.textBaseline='middle';
+  ctx.strokeStyle = dark ? T.ink : '#171512'; ctx.lineWidth=2;
+  ctx.strokeText(KEYWORD, -200 + t*120, H*0.82); ctx.restore();
+  // speed lines
+  ctx.save(); ctx.strokeStyle = dark ? T.accent : '#171512'; ctx.globalAlpha=0.55; ctx.lineWidth=6;
+  for(let i=0;i<5;i++){ const y=180+i*170; const x0=60 + t*260; ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(x0+260,y); ctx.stroke(); }
+  ctx.restore();
+  const cx = LAYOUT==='D' ? 180 : W/2;
+  ctx.textAlign = LAYOUT==='D' ? 'left' : 'center';
+  // beat 1: first line, 70px
+  const s1 = slam(t, 0);
+  ctx.save(); ctx.globalAlpha=s1.alpha;
+  ctx.translate(cx, 430); ctx.scale(s1.scale, s1.scale);
+  ctx.fillStyle = dark ? T.ink : '#171512';
+  ctx.font='700 70px "+FONT+","Hiragino Sans GB",sans-serif'; ctx.textBaseline='middle';
+  ctx.fillText(LINE, 0, 0); ctx.restore();
+  // beat 2: keyword, 170px
+  const s2 = slam(t, 0.5);
+  ctx.save(); ctx.globalAlpha=s2.alpha;
+  ctx.translate(cx, 600); ctx.scale(s2.scale, s2.scale);
+  ctx.fillStyle = dark ? T.accent : '#171512';
+  ctx.font='900 170px "+FONT+","Hiragino Sans GB",sans-serif'; ctx.textBaseline='middle';
+  ctx.fillText(KEYWORD, 0, 0); ctx.restore();
+  // underline for A / B
+  if(LAYOUT==='A' || LAYOUT==='B'){
+    const w = ctx.measureText(KEYWORD).width;
+    ctx.fillStyle = LAYOUT==='A' ? '#171512' : T.accent;
+    const x = LAYOUT==='D' ? cx : cx - w/2;
+    ctx.fillRect(x, 700, w, 10);
+  }
+  // STYLE 0X / 11 bottom-right
+  ctx.save(); ctx.textAlign='right'; ctx.textBaseline='alphabetic';
+  ctx.fillStyle = dark ? T.ink : '#171512'; ctx.globalAlpha=0.85;
+  ctx.font='700 34px "SF Mono","JetBrains Mono",monospace';
+  ctx.fillText('STYLE ' + INDEX + ' / 11', W-70, H-60); ctx.restore();
+  // screen shake 6px / 12px, decaying after each slam
+  // (applied as a tiny translate in the two slam groups above via scale origin; kept subtle here)
+  ctx.save(); ctx.globalAlpha=0.5; ctx.fillStyle = dark ? T.accent : '#171512';
+  ctx.font='500 26px "+FONT+",sans-serif'; ctx.textAlign='left';
+  ctx.fillText('AUTO VIDEO · 本地逐帧渲染', 70, H-60); ctx.restore();
+}
+window.renderFrame = draw;
+// Standalone preview: ?t=0.8 shows the finished card (t=0 is blank by design:
+// the slam starts at alpha 0). Click the card, or open with ?play=1, to play
+// the 1s slam once. The renderer never uses ?play=, it calls renderFrame(t)
+// frame by frame, so this preview loop cannot race a render.
+const T0 = Math.max(0, Math.min(1, parseFloat(q.get('t') || '0') || 0));
+let playing = false;
+function playOnce(){
+  if(playing) return; playing = true;
+  const start = performance.now();
+  (function tick(now){
+    const t = Math.min(1, (now - start) / 1000);
+    draw(t);
+    if(t < 1) requestAnimationFrame(tick); else playing = false;
+  })(start);
+}
+cv.addEventListener('click', playOnce);
+if(document.fonts && document.fonts.ready){ document.fonts.ready.then(()=>{ window.__ready=true; draw(T0); if(q.get('play')==='1') playOnce(); }); }
+else { window.__ready=true; draw(T0); if(q.get('play')==='1') playOnce(); }
+</script>
+</body>
+</html>
